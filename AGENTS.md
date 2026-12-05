@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Dictionary is a static normalized list in public/mots.txt (accents stripped, ≤7 distinct letters, most conjugations removed), fetched client-side — keeps it out of the server bundle.
+- Daily puzzle is deterministic from the local date seed in src/lib/wordwheel.ts; progress lives in localStorage per date — no backend needed.
