@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { buildPuzzle, isValid, normalize, seedFromDate, usedTiles, type Puzzle } from "@/lib/wordwheel";
+import { buildPuzzle, hintFor, isValid, normalize, seedFromDate, usedTiles, type Puzzle } from "@/lib/wordwheel";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,6 +27,9 @@ function Index() {
   const [msg, setMsg] = useState("");
   const [open, setOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [bad, setBad] = useState(false);
+  const [hint, setHint] = useState<{ prefix: string; length: number } | null>(null);
+  const [hintN, setHintN] = useState(0);
 
   useEffect(() => {
     const d = today();
@@ -53,12 +56,16 @@ function Index() {
     e.preventDefault();
     const w = normalize(input);
     setInput("");
+    setPicks([]);
     if (revealed) return;
+    setBad(true);
     if (w.length < 4) return setMsg("Au moins 4 lettres");
     if (!w.includes(puzzle.center)) return setMsg(`Il faut la lettre ${puzzle.center.toUpperCase()}`);
     if (!isValid(w, puzzle.center, puzzle.pangram)) return setMsg("Chaque lettre de la roue une seule fois");
     if (found.includes(w)) return setMsg("Déjà trouvé");
     if (!solSet.has(w)) return setMsg("Mot inconnu");
+    setBad(false);
+    if (hint && w.startsWith(hint.prefix) && w.length === hint.length) setHint(null);
     setFound([w, ...found]);
     setMsg(w.length === 9 ? "🎉 Le super mot !" : "Bravo !");
   };
@@ -103,11 +110,11 @@ function Index() {
         {open && <div className="mt-2 flex flex-wrap gap-2 border-t pt-2">{rest.map((w) => <Word key={w} w={w} />)}</div>}
       </section>
 
-      <div className="relative aspect-square w-[min(22rem,90vw)] touch-manipulation select-none">
+      <div className="relative aspect-square w-[min(17rem,72vw)] touch-manipulation select-none">
         {puzzle.outer.map((l, i) => (
-          <button key={i} disabled={used[i + 1]} onClick={() => tap(i + 1)} style={pos(i)} className="absolute flex h-[28%] w-[28%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-[clamp(1.5rem,8vw,2rem)] font-bold uppercase text-secondary-foreground shadow transition hover:scale-105 disabled:opacity-40 disabled:hover:scale-100">{l}</button>
+          <button key={i} disabled={used[i + 1]} onClick={() => tap(i + 1)} style={pos(i)} className="absolute flex h-[28%] w-[28%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold uppercase text-secondary-foreground shadow transition hover:scale-105 disabled:opacity-40 disabled:hover:scale-100">{l}</button>
         ))}
-        <button disabled={used[0]} onClick={() => tap(0)} className="absolute left-1/2 top-1/2 flex h-[40%] w-[40%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-[clamp(2rem,10vw,2.5rem)] font-bold uppercase text-primary-foreground shadow-lg disabled:opacity-60">{puzzle.center}</button>
+        <button disabled={used[0]} onClick={() => tap(0)} className="absolute left-1/2 top-1/2 flex h-[40%] w-[40%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-[clamp(1.75rem,8vw,2.25rem)] font-bold uppercase text-primary-foreground shadow-lg disabled:opacity-60">{puzzle.center}</button>
       </div>
 
       <form onSubmit={submit} className="flex w-full gap-2">
@@ -115,7 +122,15 @@ function Index() {
         <button type="button" onClick={() => { setInput(input.slice(0, -1)); setPicks(picks.slice(0, -1)); }} aria-label="Effacer" className="rounded-full border px-4 py-3">⌫</button>
         <button type="submit" disabled={revealed} className="rounded-full bg-primary px-4 py-3 font-semibold sm:px-5 text-primary-foreground">Valider</button>
       </form>
-      <p className="h-5 text-sm font-medium text-accent-foreground">{msg}</p>
+      {msg ? (
+        <p role="status" aria-live="assertive" className={`rounded-full px-5 py-2 text-base font-bold shadow ${bad ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground"}`}>{bad ? "✖ " : ""}{msg}</p>
+      ) : <p className="h-10" />}
+      {!revealed && (
+        <div className="flex flex-col items-center gap-1">
+          <button onClick={() => { setHint(hintFor(puzzle.solutions, found, hintN)); setHintN(hintN + 1); }} className="rounded-full border px-4 py-2 text-sm font-semibold text-foreground">💡 Indice</button>
+          {hint && <p className="text-sm text-foreground">Un mot de <strong>{hint.length}</strong> lettres commence par <strong className="uppercase">{hint.prefix}</strong></p>}
+        </div>
+      )}
 
       {!revealed ? (
         <button onClick={() => confirm("Révéler toutes les solutions ?") && (setRevealed(true), setOpen(true))} className="text-sm text-muted-foreground underline">Révéler toutes les solutions</button>

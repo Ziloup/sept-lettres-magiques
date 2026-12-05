@@ -29,5 +29,5 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-- Dictionary is a static normalized list in public/mots.txt (accents stripped, built from Lexique 3.83 lemmas ∩ an-array-of-french-words, no proper nouns, 4–9 letters, conjugated forms included), fetched client-side — keeps it out of the server bundle.
+- Dictionary is a static normalized list in public/mots.txt (accents stripped, built from Lexique 3.83 ∩ an-array-of-french-words, kept only when lemma frequency ≥ 2 per million in films or books to drop rare/technical/archaic words, no proper nouns, 4–9 letters, conjugated forms included), fetched client-side — keeps it out of the server bundle.
 - Daily puzzle is deterministic from the local date seed in src/lib/wordwheel.ts; progress lives in localStorage per date — no backend needed.

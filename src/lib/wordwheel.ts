@@ -44,16 +44,29 @@ export function usedTiles(input: string, tiles: string[]) {
   });
 }
 
+/** A wheel may contain at most three of the letters A, I, T, S. */
+export function allowedPangram(w: string) {
+  return ["a", "i", "t", "s"].filter((c) => w.includes(c)).length <= 3;
+}
+
+/** Hint for an unfound word: its first letters and length. */
+export function hintFor(solutions: string[], found: string[], level: number) {
+  const left = solutions.filter((w) => !found.includes(w));
+  if (!left.length) return null;
+  const w = left[level % left.length]!;
+  return { prefix: w.slice(0, 2), length: w.length };
+}
+
 export function buildPuzzle(words: string[], seed: number): Puzzle {
   const r = rng(seed);
-  const pangrams = words.filter((w) => w.length === 9);
-  for (let attempt = 0; attempt < 200; attempt++) {
+  const pangrams = words.filter((w) => w.length === 9 && allowedPangram(w));
+  for (let attempt = 0; attempt < 500; attempt++) {
     const pangram = pangrams[Math.floor(r() * pangrams.length)] ?? "";
     const tiles = [...pangram];
     const ci = Math.floor(r() * tiles.length);
     const center = tiles[ci] ?? "";
     const solutions = words.filter((w) => isValid(w, center, pangram));
-    if ((solutions.length >= 20 && solutions.length <= 120) || attempt === 199) {
+    if ((solutions.length >= 15 && solutions.length <= 60) || attempt === 499) {
       const outer = tiles.filter((_, i) => i !== ci).sort(() => r() - 0.5);
       return { center, outer, pangram, solutions: solutions.sort((a, b) => a.localeCompare(b)) };
     }

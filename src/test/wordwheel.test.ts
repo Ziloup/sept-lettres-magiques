@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPuzzle, isValid, normalize, usedTiles } from "@/lib/wordwheel";
+import { allowedPangram, buildPuzzle, hintFor, isValid, normalize, usedTiles } from "@/lib/wordwheel";
 
 const words = ["abcdeefgh", "abcd", "bade", "cab", "xyzw", "face", "fee", "beef", "gaffe"];
 describe("wordwheel", () => {
@@ -24,6 +24,15 @@ describe("wordwheel", () => {
     expect(buildPuzzle(words, 42)).toEqual(p);
     expect(p.solutions).toContain("abcdeefgh");
     expect(p.outer).toHaveLength(8);
+  });
+  it("never allows A, I, T and S together", () => {
+    expect(allowedPangram("statiques")).toBe(false);
+    expect(allowedPangram("abcdeefgh")).toBe(true);
+    expect(buildPuzzle(["statiques", "abcdeefgh"], 1).pangram).toBe("abcdeefgh");
+  });
+  it("hint points to an unfound word", () => {
+    expect(hintFor(["face", "bade"], ["face"], 0)).toEqual({ prefix: "ba", length: 4 });
+    expect(hintFor(["face"], ["face"], 0)).toBeNull();
   });
   it("normalizes accents", () => expect(normalize("Élève")).toBe("eleve"));
 });
