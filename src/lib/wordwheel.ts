@@ -61,9 +61,15 @@ export function hintFor(solutions: string[], found: string[], level: number) {
   return { prefix: w.slice(0, 2), length: w.length };
 }
 
-export function buildPuzzle(words: string[], seed: number): Puzzle {
+export const RARE = /[jkqwxyz]/;
+/** From RARE_FROM on, every third day (by seed) picks a super word with a rare letter (J K Q W X Y Z). Earlier days keep their original wheel. */
+const RARE_FROM = "2026-12-06";
+export const isRareDay = (date: string) => date >= RARE_FROM && seedForDay(date) % 3 === 0;
+export const puzzleForDay = (words: string[], date: string) => buildPuzzle(words, seedForDay(date), isRareDay(date));
+
+export function buildPuzzle(words: string[], seed: number, rare = false): Puzzle {
   const r = rng(seed);
-  const pangrams = words.filter((w) => w.length === 9 && allowedPangram(w));
+  const pangrams = words.filter((w) => w.length === 9 && allowedPangram(w) && (!rare || RARE.test(w)));
   for (let attempt = 0; attempt < 500; attempt++) {
     const pangram = pangrams[Math.floor(r() * pangrams.length)] ?? "";
     const tiles = [...pangram];

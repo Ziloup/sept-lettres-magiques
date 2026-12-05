@@ -44,3 +44,12 @@ describe("reseeded days", () => {
     expect(seedForDay("2026-12-06")).toBe(seedFromDate("2026-12-06"));
   });
 });
+
+describe("rare-letter days", () => {
+  it("rare day picks a super word with J K Q W X Y Z; earlier days untouched", async () => {
+    const { buildPuzzle, isRareDay } = await import("@/lib/wordwheel");
+    expect(buildPuzzle(["abcdeefgh", "abcdeefgx"], 3, true).pangram).toBe("abcdeefgx");
+    expect(isRareDay("2026-12-05")).toBe(false);
+    expect(isRareDay("2026-12-06")).toBe(true);
+  });
+});
