@@ -19,24 +19,42 @@ export function normalize(s: string) {
   return s.toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[^a-z]/g, "");
 }
 
-export function isValid(word: string, center: string, letters: Set<string>) {
+/** Word must have 4+ letters, include the centre, and use each wheel tile at most once (pool = all 9 tiles). */
+export function isValid(word: string, center: string, pool: string) {
   if (word.length < 4 || !word.includes(center)) return false;
-  if (new Set(word).size !== word.length) return false;
-  for (const c of word) if (!letters.has(c)) return false;
+  const left = [...pool];
+  for (const c of word) {
+    const k = left.indexOf(c);
+    if (k < 0) return false;
+    left.splice(k, 1);
+  }
   return true;
+}
+
+/** Which tiles (index 0 = centre, 1..8 = outer) are consumed by the current input. */
+export function usedTiles(input: string, tiles: string[]) {
+  const counts: Record<string, number> = {};
+  for (const c of input) counts[c] = (counts[c] ?? 0) + 1;
+  return tiles.map((t) => {
+    if ((counts[t] ?? 0) > 0) {
+      counts[t]!--;
+      return true;
+    }
+    return false;
+  });
 }
 
 export function buildPuzzle(words: string[], seed: number): Puzzle {
   const r = rng(seed);
-  const pangrams = words.filter((w) => new Set(w).size === 9 && w.length <= 12);
+  const pangrams = words.filter((w) => w.length === 9);
   for (let attempt = 0; attempt < 200; attempt++) {
     const pangram = pangrams[Math.floor(r() * pangrams.length)] ?? "";
-    const letters = [...new Set(pangram)];
-    const center = letters[Math.floor(r() * letters.length)] ?? "";
-    const set = new Set(letters);
-    const solutions = words.filter((w) => isValid(w, center, set));
+    const tiles = [...pangram];
+    const ci = Math.floor(r() * tiles.length);
+    const center = tiles[ci] ?? "";
+    const solutions = words.filter((w) => isValid(w, center, pangram));
     if ((solutions.length >= 20 && solutions.length <= 120) || attempt === 199) {
-      const outer = letters.filter((l) => l !== center).sort(() => r() - 0.5);
+      const outer = tiles.filter((_, i) => i !== ci).sort(() => r() - 0.5);
       return { center, outer, pangram, solutions: solutions.sort((a, b) => a.localeCompare(b)) };
     }
   }

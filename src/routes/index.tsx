@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { buildPuzzle, isValid, normalize, seedFromDate, type Puzzle } from "@/lib/wordwheel";
+import { buildPuzzle, isValid, normalize, seedFromDate, usedTiles, type Puzzle } from "@/lib/wordwheel";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -23,6 +23,7 @@ function Index() {
   const [date, setDate] = useState("");
   const [found, setFound] = useState<string[]>([]);
   const [input, setInput] = useState("");
+  const [picks, setPicks] = useState<number[]>([]); // tile indices tapped, in order (0 = centre)
   const [msg, setMsg] = useState("");
   const [open, setOpen] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -31,18 +32,19 @@ function Index() {
     const d = today();
     setDate(d);
     fetch("/mots.txt").then((r) => r.text()).then((t) => {
-      setPuzzle(buildPuzzle(t.split("\n"), seedFromDate(d)));
-      const saved = JSON.parse(localStorage.getItem(`roue-${d}`) ?? "{}") as { found?: string[]; revealed?: boolean };
+      const p = buildPuzzle(t.split("\n"), seedFromDate(d));
+      setPuzzle(p);
+      // Key by the puzzle itself so progress from an older wheel (same day) never leaks in.
+      const saved = JSON.parse(localStorage.getItem(`roue-${d}-${p.center}-${p.pangram}`) ?? "{}") as { found?: string[]; revealed?: boolean };
       setFound(saved.found ?? []);
       setRevealed(saved.revealed ?? false);
     });
   }, []);
 
   useEffect(() => {
-    if (date && puzzle) localStorage.setItem(`roue-${date}`, JSON.stringify({ found, revealed }));
+    if (date && puzzle) localStorage.setItem(`roue-${date}-${puzzle.center}-${puzzle.pangram}`, JSON.stringify({ found, revealed }));
   }, [found, revealed, date, puzzle]);
 
-  const letters = useMemo(() => new Set(puzzle ? [puzzle.center, ...puzzle.outer] : []), [puzzle]);
   const solSet = useMemo(() => new Set(puzzle?.solutions), [puzzle]);
 
   if (!puzzle) return <main className="flex min-h-screen items-center justify-center text-muted-foreground">Préparation de la roue…</main>;
@@ -54,14 +56,20 @@ function Index() {
     if (revealed) return;
     if (w.length < 4) return setMsg("Au moins 4 lettres");
     if (!w.includes(puzzle.center)) return setMsg(`Il faut la lettre ${puzzle.center.toUpperCase()}`);
-    if (new Set(w).size !== w.length) return setMsg("Chaque lettre une seule fois");
-    if (!isValid(w, puzzle.center, letters)) return setMsg("Lettres non autorisées");
+    if (!isValid(w, puzzle.center, puzzle.pangram)) return setMsg("Chaque lettre de la roue une seule fois");
     if (found.includes(w)) return setMsg("Déjà trouvé");
     if (!solSet.has(w)) return setMsg("Mot inconnu");
     setFound([w, ...found]);
-    setMsg(new Set(w).size === 9 ? "🎉 Le super mot !" : "Bravo !");
+    setMsg(w.length === 9 ? "🎉 Le super mot !" : "Bravo !");
   };
 
+  const tiles = [puzzle.center, ...puzzle.outer];
+  const tapped = picks.length === input.length && picks.every((k, j) => tiles[k] === input[j]);
+  const used = tapped ? tiles.map((_, k) => picks.includes(k)) : usedTiles(normalize(input), tiles);
+  const tap = (k: number) => {
+    setPicks([...(tapped ? picks : []), k]);
+    setInput(input + tiles[k]);
+  };
   const shown = revealed ? puzzle.solutions : found;
   const recent = shown.slice(0, 8);
   const rest = shown.slice(8);
@@ -74,13 +82,13 @@ function Index() {
   );
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center gap-6 px-4 py-8">
+    <main className="mx-auto flex min-h-[100dvh] max-w-xl flex-col items-center gap-4 px-3 py-4 sm:gap-6 sm:px-4 sm:py-8">
       <header className="text-center">
-        <h1 className="font-display text-4xl font-bold text-foreground">La Roue des Mots</h1>
+        <h1 className="font-display text-3xl font-bold sm:text-4xl text-foreground">La Roue des Mots</h1>
         <p className="text-sm text-muted-foreground">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p>
       </header>
 
-      <section className="w-full rounded-2xl border bg-card p-4">
+      <section className="w-full rounded-2xl border bg-card p-3 sm:p-4">
         <div className="mb-2 flex items-center justify-between">
           <span className="font-semibold text-foreground">{found.length}/{puzzle.solutions.length} mots trouvés</span>
           {rest.length > 0 && (
@@ -95,18 +103,17 @@ function Index() {
         {open && <div className="mt-2 flex flex-wrap gap-2 border-t pt-2">{rest.map((w) => <Word key={w} w={w} />)}</div>}
       </section>
 
-      <div className="relative aspect-square w-80 max-w-full">
-        <div className="absolute inset-0 rounded-full border-4 border-primary/20" />
+      <div className="relative aspect-square w-[min(22rem,90vw)] touch-manipulation select-none">
         {puzzle.outer.map((l, i) => (
-          <button key={l} disabled={input.includes(l)} onClick={() => setInput(input + l)} style={pos(i)} className="absolute flex h-[5.5rem] w-[5.5rem] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-3xl font-bold uppercase text-secondary-foreground shadow transition hover:scale-105 disabled:opacity-40 disabled:hover:scale-100">{l}</button>
+          <button key={i} disabled={used[i + 1]} onClick={() => tap(i + 1)} style={pos(i)} className="absolute flex h-[28%] w-[28%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-[clamp(1.5rem,8vw,2rem)] font-bold uppercase text-secondary-foreground shadow transition hover:scale-105 disabled:opacity-40 disabled:hover:scale-100">{l}</button>
         ))}
-        <button disabled={input.includes(puzzle.center)} onClick={() => setInput(input + puzzle.center)} className="absolute left-1/2 top-1/2 flex h-32 w-32 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-4xl font-bold uppercase text-primary-foreground shadow-lg disabled:opacity-60">{puzzle.center}</button>
+        <button disabled={used[0]} onClick={() => tap(0)} className="absolute left-1/2 top-1/2 flex h-[40%] w-[40%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-[clamp(2rem,10vw,2.5rem)] font-bold uppercase text-primary-foreground shadow-lg disabled:opacity-60">{puzzle.center}</button>
       </div>
 
       <form onSubmit={submit} className="flex w-full gap-2">
-        <input value={input} onChange={(e) => setInput(e.target.value)} disabled={revealed} placeholder="Tapez un mot…" aria-label="Mot" className="min-w-0 flex-1 rounded-full border bg-background px-4 py-2 uppercase tracking-widest text-foreground" />
-        <button type="button" onClick={() => setInput(input.slice(0, -1))} className="rounded-full border px-4">⌫</button>
-        <button type="submit" disabled={revealed} className="rounded-full bg-primary px-5 font-semibold text-primary-foreground">Valider</button>
+        <input value={input} onChange={(e) => setInput(e.target.value)} disabled={revealed} placeholder="Tapez un mot…" aria-label="Mot" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} className="min-w-0 flex-1 rounded-full border bg-background px-4 py-3 text-base uppercase tracking-widest text-foreground" />
+        <button type="button" onClick={() => { setInput(input.slice(0, -1)); setPicks(picks.slice(0, -1)); }} aria-label="Effacer" className="rounded-full border px-4 py-3">⌫</button>
+        <button type="submit" disabled={revealed} className="rounded-full bg-primary px-4 py-3 font-semibold sm:px-5 text-primary-foreground">Valider</button>
       </form>
       <p className="h-5 text-sm font-medium text-accent-foreground">{msg}</p>
 
