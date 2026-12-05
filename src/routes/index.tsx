@@ -30,6 +30,7 @@ function Index() {
   const [bad, setBad] = useState(false);
   const [hint, setHint] = useState<{ prefix: string; length: number } | null>(null);
   const [hintN, setHintN] = useState(0);
+  const [order, setOrder] = useState([0, 1, 2, 3, 4, 5, 6, 7]); // display slot -> outer tile index
 
   useEffect(() => {
     const d = today();
@@ -76,7 +77,9 @@ function Index() {
   const tap = (k: number) => {
     setPicks([...(tapped ? picks : []), k]);
     setInput(input + tiles[k]);
+    setMsg("");
   };
+  const shuffle = () => setOrder([...order].sort(() => Math.random() - 0.5));
   const shown = revealed ? puzzle.solutions : found;
   const recent = shown.slice(0, 8);
   const rest = shown.slice(8);
@@ -89,7 +92,7 @@ function Index() {
   );
 
   return (
-    <main className="mx-auto flex min-h-[100dvh] max-w-xl flex-col items-center gap-4 px-3 py-4 sm:gap-6 sm:px-4 sm:py-8">
+    <main className="fixed inset-0 mx-auto flex h-[100dvh] max-w-xl touch-manipulation flex-col items-center gap-3 overflow-hidden overscroll-none px-3 py-4 sm:px-4 sm:py-6">
       <header className="text-center">
         <h1 className="font-display text-3xl font-bold sm:text-4xl text-foreground">La Roue des Mots</h1>
         <p className="text-sm text-muted-foreground">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p>
@@ -107,36 +110,37 @@ function Index() {
         <div className="flex max-h-[4.75rem] flex-wrap gap-2 overflow-hidden">
           {recent.length ? recent.map((w) => <Word key={w} w={w} />) : <span className="text-sm text-muted-foreground">Aucun mot pour l'instant</span>}
         </div>
-        {open && <div className="mt-2 flex flex-wrap gap-2 border-t pt-2">{rest.map((w) => <Word key={w} w={w} />)}</div>}
+        {open && <div className="mt-2 flex max-h-[30dvh] flex-wrap gap-2 overflow-y-auto border-t pt-2">{rest.map((w) => <Word key={w} w={w} />)}</div>}
       </section>
 
-      <div className="relative aspect-square w-[min(17rem,72vw)] touch-manipulation select-none">
-        {puzzle.outer.map((l, i) => (
-          <button key={i} disabled={used[i + 1]} onClick={() => tap(i + 1)} style={pos(i)} className="absolute flex h-[28%] w-[28%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold uppercase text-secondary-foreground shadow transition hover:scale-105 disabled:opacity-40 disabled:hover:scale-100">{l}</button>
+      <div className="flex w-full items-center justify-between gap-2">
+        {!revealed ? (
+          <>
+            <button onClick={() => { setHint(hintFor(puzzle.solutions, found, hintN)); setHintN(hintN + 1); }} className="rounded-full border px-4 py-2 text-sm font-semibold text-foreground">💡 Indice</button>
+            <button onClick={() => confirm("Révéler toutes les solutions ?") && (setRevealed(true), setOpen(true))} className="text-sm text-muted-foreground underline">Révéler les solutions</button>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">Super mot : <strong className="uppercase text-foreground">{puzzle.pangram}</strong> — nouvelle roue demain !</p>
+        )}
+      </div>
+      {hint && !revealed && <p className="text-sm text-foreground">Un mot de <strong>{hint.length}</strong> lettres commence par <strong className="uppercase">{hint.prefix}</strong></p>}
+
+      <div className="relative mt-auto aspect-square w-[min(17rem,72vw)] touch-manipulation select-none">
+        {order.map((t, i) => (
+          <button key={t} disabled={used[t + 1]} onClick={() => tap(t + 1)} style={pos(i)} className="absolute flex h-[28%] w-[28%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold uppercase text-secondary-foreground shadow transition-all duration-300 hover:scale-105 disabled:opacity-40 disabled:hover:scale-100">{puzzle.outer[t]}</button>
         ))}
         <button disabled={used[0]} onClick={() => tap(0)} className="absolute left-1/2 top-1/2 flex h-[40%] w-[40%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-[clamp(1.75rem,8vw,2.25rem)] font-bold uppercase text-primary-foreground shadow-lg disabled:opacity-60">{puzzle.center}</button>
       </div>
 
       <form onSubmit={submit} className="flex w-full gap-2">
-        <input value={input} onChange={(e) => setInput(e.target.value)} disabled={revealed} placeholder="Tapez un mot…" aria-label="Mot" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} className="min-w-0 flex-1 rounded-full border bg-background px-4 py-3 text-base uppercase tracking-widest text-foreground" />
+        <input value={input} onChange={(e) => { setInput(e.target.value); setMsg(""); }} disabled={revealed} placeholder="Tapez un mot…" aria-label="Mot" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} className="min-w-0 flex-1 rounded-full border bg-background px-4 py-3 text-base uppercase tracking-widest text-foreground" />
+        <button type="button" onClick={shuffle} aria-label="Mélanger" className="rounded-full border px-3 py-3">🔀</button>
         <button type="button" onClick={() => { setInput(input.slice(0, -1)); setPicks(picks.slice(0, -1)); }} aria-label="Effacer" className="rounded-full border px-4 py-3">⌫</button>
         <button type="submit" disabled={revealed} className="rounded-full bg-primary px-4 py-3 font-semibold sm:px-5 text-primary-foreground">Valider</button>
       </form>
       {msg ? (
-        <p role="status" aria-live="assertive" className={`rounded-full px-5 py-2 text-base font-bold shadow ${bad ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground"}`}>{bad ? "✖ " : ""}{msg}</p>
+        <p role="status" aria-live="assertive" className={`rounded-full px-5 py-2 text-base font-bold shadow ${bad ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground"}`}>{msg}</p>
       ) : <p className="h-10" />}
-      {!revealed && (
-        <div className="flex flex-col items-center gap-1">
-          <button onClick={() => { setHint(hintFor(puzzle.solutions, found, hintN)); setHintN(hintN + 1); }} className="rounded-full border px-4 py-2 text-sm font-semibold text-foreground">💡 Indice</button>
-          {hint && <p className="text-sm text-foreground">Un mot de <strong>{hint.length}</strong> lettres commence par <strong className="uppercase">{hint.prefix}</strong></p>}
-        </div>
-      )}
-
-      {!revealed ? (
-        <button onClick={() => confirm("Révéler toutes les solutions ?") && (setRevealed(true), setOpen(true))} className="text-sm text-muted-foreground underline">Révéler toutes les solutions</button>
-      ) : (
-        <p className="text-sm text-muted-foreground">Super mot : <strong className="uppercase text-foreground">{puzzle.pangram}</strong> — nouvelle roue demain !</p>
-      )}
     </main>
   );
 }
