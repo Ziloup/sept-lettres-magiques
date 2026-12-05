@@ -117,7 +117,7 @@ function Index() {
       <div className="flex w-full items-center justify-between gap-2">
         {!revealed ? (
           <>
-            <button onClick={() => { setHint(hintFor(puzzle.solutions, found, hintN)); setHintN(hintN + 1); }} className="rounded-full border px-4 py-2 text-sm font-semibold text-foreground">💡 Indice</button>
+            <button onClick={() => { if (hint) return setHint(null); setHint(hintFor(puzzle.solutions, found, hintN)); setHintN(hintN + 1); }} className="rounded-full border px-4 py-2 text-sm font-semibold text-foreground">💡 Indice</button>
             <button onClick={() => confirm("Révéler toutes les solutions ?") && (setRevealed(true), setOpen(true))} className="text-sm text-muted-foreground underline">Révéler les solutions</button>
           </>
         ) : (
