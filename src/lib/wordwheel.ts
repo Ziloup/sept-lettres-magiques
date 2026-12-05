@@ -21,6 +21,7 @@ export function normalize(s: string) {
 
 export function isValid(word: string, center: string, letters: Set<string>) {
   if (word.length < 4 || !word.includes(center)) return false;
+  if (new Set(word).size !== word.length) return false;
   for (const c of word) if (!letters.has(c)) return false;
   return true;
 }

@@ -7,6 +7,7 @@ describe("wordwheel", () => {
     const s = new Set("abcdefghi");
     expect(isValid("face", "a", s)).toBe(true);
     expect(isValid("cab", "a", s)).toBe(false);
+    expect(isValid("baba", "a", s)).toBe(false);
     expect(isValid("bide", "a", s)).toBe(false);
     expect(isValid("baxe", "a", s)).toBe(false);
   });
