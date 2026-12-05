@@ -6,7 +6,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "La Roue des Mots — jeu quotidien" },
-      { name: "description", content: "Trouvez un maximum de mots français avec 7 lettres. Une nouvelle roue chaque jour." },
+      { name: "description", content: "Trouvez un maximum de mots français avec 9 lettres. Une nouvelle roue chaque jour." },
       { property: "og:title", content: "La Roue des Mots" },
       { property: "og:description", content: "Le jeu de lettres quotidien en français." },
       { property: "og:type", content: "website" },
@@ -52,24 +52,24 @@ function Index() {
     const w = normalize(input);
     setInput("");
     if (revealed) return;
-    if (w.length < 3) return setMsg("Au moins 3 lettres");
+    if (w.length < 4) return setMsg("Au moins 4 lettres");
     if (!w.includes(puzzle.center)) return setMsg(`Il faut la lettre ${puzzle.center.toUpperCase()}`);
     if (!isValid(w, puzzle.center, letters)) return setMsg("Lettres non autorisées");
     if (found.includes(w)) return setMsg("Déjà trouvé");
     if (!solSet.has(w)) return setMsg("Mot inconnu");
     setFound([w, ...found]);
-    setMsg(new Set(w).size === 7 ? "🎉 Le super mot !" : "Bravo !");
+    setMsg(new Set(w).size === 9 ? "🎉 Le super mot !" : "Bravo !");
   };
 
   const shown = revealed ? puzzle.solutions : found;
   const recent = shown.slice(0, 8);
   const rest = shown.slice(8);
   const pos = (i: number) => {
-    const a = (i / 6) * 2 * Math.PI - Math.PI / 2;
-    return { left: `${50 + 36 * Math.cos(a)}%`, top: `${50 + 36 * Math.sin(a)}%` };
+    const a = (i / 8) * 2 * Math.PI - Math.PI / 2;
+    return { left: `${50 + 38 * Math.cos(a)}%`, top: `${50 + 38 * Math.sin(a)}%` };
   };
   const Word = ({ w }: { w: string }) => (
-    <span className={`rounded-full px-3 py-1 text-sm uppercase tracking-wide ${found.includes(w) ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"} ${new Set(w).size === 7 ? "ring-2 ring-accent font-bold" : ""}`}>{w}</span>
+    <span className={`rounded-full px-3 py-1 text-sm uppercase tracking-wide ${found.includes(w) ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"} ${new Set(w).size === 9 ? "ring-2 ring-accent font-bold" : ""}`}>{w}</span>
   );
 
   return (
@@ -94,10 +94,10 @@ function Index() {
         {open && <div className="mt-2 flex flex-wrap gap-2 border-t pt-2">{rest.map((w) => <Word key={w} w={w} />)}</div>}
       </section>
 
-      <div className="relative aspect-square w-72">
+      <div className="relative aspect-square w-80">
         <div className="absolute inset-0 rounded-full border-4 border-primary/20" />
         {puzzle.outer.map((l, i) => (
-          <button key={l} onClick={() => setInput(input + l)} style={pos(i)} className="absolute flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-2xl font-bold uppercase text-secondary-foreground shadow transition hover:scale-105">{l}</button>
+          <button key={l} onClick={() => setInput(input + l)} style={pos(i)} className="absolute flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-2xl font-bold uppercase text-secondary-foreground shadow transition hover:scale-105">{l}</button>
         ))}
         <button onClick={() => setInput(input + puzzle.center)} className="absolute left-1/2 top-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-3xl font-bold uppercase text-primary-foreground shadow-lg">{puzzle.center}</button>
       </div>
