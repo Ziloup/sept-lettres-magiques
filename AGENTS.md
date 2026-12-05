@@ -30,4 +30,4 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Dictionary is a static normalized list in public/mots.txt (accents stripped, built from Lexique 3.83 ∩ an-array-of-french-words, 9-letter words kept only when lemma frequency ≥ 2 per million in films or books; 4–8-letter words ≥ 1 per million, appended after the original list so existing daily wheels stay the same, no proper nouns, 4–9 letters, conjugated forms included), fetched client-side — keeps it out of the server bundle.
-- Daily puzzle is deterministic from the local date seed in src/lib/wordwheel.ts; progress lives in localStorage per date — no backend needed.
+- Daily puzzle is deterministic from the local date seed in src/lib/wordwheel.ts (a single day can be replaced via RESEEDS without shifting other days); progress lives in localStorage per date — no backend needed.

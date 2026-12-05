@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Shuffle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { buildPuzzle, hintFor, isValid, normalize, seedFromDate, usedTiles, type Puzzle } from "@/lib/wordwheel";
+import { buildPuzzle, hintFor, isValid, normalize, seedForDay, usedTiles, type Puzzle } from "@/lib/wordwheel";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -37,7 +37,7 @@ function Index() {
     const d = today();
     setDate(d);
     fetch("/mots.txt").then((r) => r.text()).then((t) => {
-      const p = buildPuzzle(t.split("\n"), seedFromDate(d));
+      const p = buildPuzzle(t.split("\n"), seedForDay(d));
       setPuzzle(p);
       // Key by the puzzle itself so progress from an older wheel (same day) never leaks in.
       const saved = JSON.parse(localStorage.getItem(`roue-${d}-${p.center}-${p.pangram}`) ?? "{}") as { found?: string[]; revealed?: boolean };

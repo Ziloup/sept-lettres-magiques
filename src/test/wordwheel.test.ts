@@ -36,3 +36,11 @@ describe("wordwheel", () => {
   });
   it("normalizes accents", () => expect(normalize("Élève")).toBe("eleve"));
 });
+
+describe("reseeded days", () => {
+  it("replaced day uses its override seed, other days unchanged", async () => {
+    const { seedForDay, seedFromDate } = await import("@/lib/wordwheel");
+    expect(seedForDay("2026-12-05")).toBe(seedFromDate("2026-12-05#2"));
+    expect(seedForDay("2026-12-06")).toBe(seedFromDate("2026-12-06"));
+  });
+});

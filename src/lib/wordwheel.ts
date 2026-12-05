@@ -15,6 +15,10 @@ export function seedFromDate(date: string) {
   return h >>> 0;
 }
 
+/** Days whose wheel was replaced at the owner's request: date -> seed string used instead. */
+const RESEEDS: Record<string, string> = { "2026-12-05": "2026-12-05#2" };
+export const seedForDay = (date: string) => seedFromDate(RESEEDS[date] ?? date);
+
 export function normalize(s: string) {
   return s.toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[^a-z]/g, "");
 }
