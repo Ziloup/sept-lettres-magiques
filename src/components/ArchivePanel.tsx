@@ -11,6 +11,28 @@ type ArchivePanelProps = {
   today: string;
 };
 
+function CenterLetterText({ text, center }: { text: string; center: string }) {
+  const normalizedCenter = center.toLowerCase();
+  let hasHighlightedCenter = false;
+
+  return (
+    <>
+      {Array.from(text).map((character, index) => {
+        const isCenter = !hasHighlightedCenter && character.toLowerCase() === normalizedCenter;
+        if (isCenter) hasHighlightedCenter = true;
+        return (
+          <span
+            key={index}
+            className={isCenter ? "archive-center-letter text-primary font-bold" : undefined}
+          >
+            {character}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export function ArchivePanel({ language, words, today }: ArchivePanelProps) {
   const entries = useMemo(() => {
     return previousDates(today).flatMap((date) => {
@@ -43,11 +65,13 @@ export function ArchivePanel({ language, words, today }: ArchivePanelProps) {
                     month: "short",
                   }).format(new Date(`${date}T12:00:00`))}
                 </time>
-                <p className="mt-1 uppercase tracking-wide text-muted-foreground">{letters}</p>
+                <p className="archive-letters mt-1 uppercase tracking-wide text-muted-foreground">
+                  <CenterLetterText text={letters} center={puzzle.center} />
+                </p>
               </div>
               <div className="text-right">
                 <p className="archive-pangram font-bold uppercase text-foreground">
-                  {puzzle.pangram}
+                  <CenterLetterText text={puzzle.pangram} center={puzzle.center} />
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t(language, "foundShort", { count: progress.found.length })}
