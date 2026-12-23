@@ -16,13 +16,14 @@ bun run dev
 ```sh
 bun run lint
 bun run test
+./node_modules/.bin/tsc --noEmit
 bun run build
 ```
 
 ## Basic version notes
 
 - Language-specific dictionaries and daily puzzles are included for French, English, and German.
-- The daily score panel is a **local browser preview**. Shared multi-player leaderboard storage is not configured yet; a ready-to-apply Postgres schema is in `db/schema.sql`.
+- The daily score panel supports a shared Postgres leaderboard through `/api/leaderboard`. Apply `db/schema.sql` and configure `DATABASE_URL` in Vercel to enable it; until then, the panel clearly falls back to browser-local scores. See `DATABASE.md`.
 - Definitions use an attributed Wiktionary fallback. Licensed Larousse, Duden, and Oxford integrations are still pending.
 - See `THIRD_PARTY_NOTICES.md` for word-list and definition-data attribution.
 

@@ -14,6 +14,32 @@ describe("daily leaderboard", () => {
     expect(getDailyEntries("fr", "2026-12-22")[0]?.foundCount).toBe(9);
   });
 
+  it("ranks equal scores by fewer hints", () => {
+    localStorage.setItem("roue:player:v1", "player-1");
+    setPlayerName("Ada");
+    saveDailyScore({
+      language: "fr",
+      date: "2026-12-23",
+      name: "Ada",
+      foundCount: 4,
+      hintsUsed: 2,
+    });
+    localStorage.setItem("roue:player:v1", "player-2");
+    setPlayerName("Grace");
+    saveDailyScore({
+      language: "fr",
+      date: "2026-12-23",
+      name: "Grace",
+      foundCount: 4,
+      hintsUsed: 1,
+    });
+
+    expect(getDailyEntries("fr", "2026-12-23").map((entry) => entry.name)).toEqual([
+      "Grace",
+      "Ada",
+    ]);
+  });
+
   it("updates the same player instead of duplicating them", () => {
     setPlayerName("Ada");
     saveDailyScore({

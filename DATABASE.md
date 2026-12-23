@@ -1,12 +1,17 @@
 # Database configuration
 
-No hosted database is connected to this workspace. `db/schema.sql` contains the Postgres schema for the future shared daily leaderboard, including per-language scores and hint counts.
+The shared daily leaderboard uses Postgres through the server-only `/api/leaderboard` route. Scores are separate for French, English, and German, and each player has one score per language and puzzle date.
 
-To enable shared scores:
+## Enable shared scores
 
-1. Create a Postgres project with Supabase, Neon, Vercel Postgres, or another Postgres provider.
-2. Apply `db/schema.sql` to that project.
-3. Provide the connection through the deployment's secret environment settings as `DATABASE_URL`; never commit credentials.
-4. Replace the local browser score adapter with a server-side API that uses parameterized queries, validates language/date/counts, and rate-limits writes.
+1. Open the SQL editor in your Postgres provider and run `db/schema.sql`. This creates the `players` and `daily_scores` tables and the leaderboard index.
+2. In your Vercel project, open **Settings → Environment Variables** and add `DATABASE_URL` with the provider's Postgres connection string. Add it to Production, and to Preview as well if you want shared scores on preview deployments.
+3. Redeploy the Vercel project after saving the variable.
 
-The current browser-local score panel remains a preview until those steps are completed.
+Never commit the connection string or paste it into chat, issues, or pull requests.
+
+The API validates languages, calendar dates, names, player IDs, and score counts. Database queries are parameterized, and score updates run in a transaction.
+
+## Local fallback
+
+If `DATABASE_URL` is missing, the schema has not been applied, or the database cannot be reached, the score panel clearly says that shared scores are unavailable and shows scores stored in that browser instead. Game progress and word definitions do not depend on the database.
