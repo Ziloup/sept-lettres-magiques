@@ -20,7 +20,11 @@ const RESEEDS: Record<string, string> = { "2026-12-05": "2026-12-05#2" };
 export const seedForDay = (date: string) => seedFromDate(RESEEDS[date] ?? date);
 
 export function normalize(s: string) {
-  return s.toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[^a-z]/g, "");
+  return s
+    .toLowerCase()
+    .replace(/œ/g, "oe")
+    .normalize("NFD")
+    .replace(/[^a-z]/g, "");
 }
 
 /** Word must have 4+ letters, include the centre, and use each wheel tile at most once (pool = all 9 tiles). */
@@ -65,11 +69,14 @@ export const RARE = /[jkqwxyz]/;
 /** From RARE_FROM on, every third day (by seed) picks a super word with a rare letter (J K Q W X Y Z). Earlier days keep their original wheel. */
 const RARE_FROM = "2026-12-06";
 export const isRareDay = (date: string) => date >= RARE_FROM && seedForDay(date) % 3 === 0;
-export const puzzleForDay = (words: string[], date: string) => buildPuzzle(words, seedForDay(date), isRareDay(date));
+export const puzzleForDay = (words: string[], date: string) =>
+  buildPuzzle(words, seedForDay(date), isRareDay(date));
 
 export function buildPuzzle(words: string[], seed: number, rare = false): Puzzle {
   const r = rng(seed);
-  const pangrams = words.filter((w) => w.length === 9 && allowedPangram(w) && (!rare || RARE.test(w)));
+  const pangrams = words.filter(
+    (w) => w.length === 9 && allowedPangram(w) && (!rare || RARE.test(w)),
+  );
   for (let attempt = 0; attempt < 500; attempt++) {
     const pangram = pangrams[Math.floor(r() * pangrams.length)] ?? "";
     const tiles = [...pangram];
