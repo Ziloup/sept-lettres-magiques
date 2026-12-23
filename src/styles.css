@@ -203,6 +203,16 @@
   --secondary-foreground: oklch(0.95 0.03 75);
 }
 
+.progress-segment {
+  transition:
+    stroke 350ms ease,
+    stroke-opacity 350ms ease;
+}
+
+.progress-segment-found {
+  filter: drop-shadow(0 0 2px var(--accent));
+}
+
 .language-screen {
   animation: language-swipe 320ms ease-out both;
 }

@@ -9,6 +9,7 @@ import { t } from "@/lib/i18n";
 import { isLanguage, LANGUAGES, LANGUAGE_CONFIG, type Language } from "@/lib/languages";
 import { loadDictionary, normalizeWord, puzzleForLanguage } from "@/lib/puzzles";
 import { readProgress, writeProgress, type Progress } from "@/lib/progress";
+import { ringSegment } from "@/lib/ring";
 import { hintFor, isValid, usedTiles, type Hint, type Puzzle } from "@/lib/wordwheel";
 
 export const Route = createFileRoute("/")({
@@ -53,30 +54,28 @@ function wheelPosition(index: number) {
 
 function ProgressRing({ total, found }: { total: number; found: number }) {
   const segments = Math.max(total, 1);
-  const segmentLength = 100 / segments;
   return (
     <svg
       aria-hidden="true"
       className="pointer-events-none absolute"
-      style={{ inset: "-12px", width: "calc(100% + 24px)", height: "calc(100% + 24px)" }}
+      style={{ inset: "-20px", width: "calc(100% + 40px)", height: "calc(100% + 40px)" }}
       viewBox="0 0 100 100"
     >
-      <g transform="rotate(-90 50 50)">
-        {Array.from({ length: segments }, (_, index) => (
-          <circle
+      {Array.from({ length: segments }, (_, index) => {
+        const isFound = index < found;
+        return (
+          <path
             key={index}
-            cx="50"
-            cy="50"
-            r="47"
-            pathLength="100"
+            d={ringSegment(index, segments)}
             fill="none"
-            stroke={index < found ? "var(--accent)" : "var(--muted)"}
-            strokeWidth="1.5"
-            strokeDasharray={`${segmentLength * 0.72} ${segmentLength * 0.28}`}
-            strokeDashoffset={-index * segmentLength}
+            stroke={isFound ? "var(--accent)" : "var(--muted)"}
+            strokeOpacity={isFound ? 0.78 : 0.35}
+            strokeWidth="2"
+            strokeLinecap="round"
+            className={isFound ? "progress-segment progress-segment-found" : "progress-segment"}
           />
-        ))}
-      </g>
+        );
+      })}
     </svg>
   );
 }
@@ -430,9 +429,9 @@ export function Index() {
                   type="button"
                   onClick={() => setDefinitionWord({ word: hint.word, showWord: false })}
                   aria-label={t(language, "showHintDefinition")}
-                  className="rounded-full border px-2 py-0.5 text-xs font-bold"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border p-0 text-xs font-bold"
                 >
-                  (?)
+                  ?
                 </button>
               </div>
             )}

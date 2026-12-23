@@ -36,9 +36,11 @@ describe("app screen", () => {
 
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "💡 Indice" }));
-    expect(
-      await screen.findByRole("button", { name: "Voir la définition sans révéler le mot" }),
-    ).toBeInTheDocument();
+    const hintDefinitionButton = await screen.findByRole("button", {
+      name: "Voir la définition sans révéler le mot",
+    });
+    expect(hintDefinitionButton).toHaveTextContent("?");
+    expect(hintDefinitionButton).toHaveClass("rounded-full");
 
     fireEvent.click(screen.getByRole("button", { name: "Scores du jour" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Votre nom" }), {
