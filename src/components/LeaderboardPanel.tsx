@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { Language } from "@/lib/languages";
 import {
+  LEADERBOARD_CACHE_TTL_MS,
   fetchDailyEntries,
   getDailyEntries,
   getPlayerName,
@@ -23,34 +24,66 @@ export function LeaderboardPanel({ language, date, foundCount, hintsUsed }: Lead
   const [nameInput, setNameInput] = useState(() => getPlayerName());
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [usingFallback, setUsingFallback] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const requestRef = useRef(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    let active = true;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestRef.current += 1;
+    };
+  }, []);
 
-    const syncScores = async () => {
+  const syncScores = useCallback(
+    async ({ force = false, post = false }: { force?: boolean; post?: boolean } = {}) => {
+      const request = ++requestRef.current;
       try {
-        if (savedName) {
+        if (post && savedName) {
           await postDailyScore({ language, date, name: savedName, foundCount, hintsUsed });
         }
-        const sharedEntries = await fetchDailyEntries(language, date);
-        if (!active) return;
+        const sharedEntries = await fetchDailyEntries(language, date, { force });
+        if (!mountedRef.current || request !== requestRef.current) return;
         setEntries(sharedEntries);
         setUsingFallback(false);
       } catch {
-        if (!active) return;
+        if (!mountedRef.current || request !== requestRef.current) return;
         if (savedName) {
           saveLocalScore({ language, date, name: savedName, foundCount, hintsUsed });
         }
         setEntries(getDailyEntries(language, date));
         setUsingFallback(true);
       }
-    };
+    },
+    [language, date, foundCount, hintsUsed, savedName],
+  );
 
-    void syncScores();
+  const syncScoresRef = useRef(syncScores);
+
+  useEffect(() => {
+    syncScoresRef.current = syncScores;
+  }, [syncScores]);
+
+  useEffect(() => {
+    void syncScores({ post: true });
     return () => {
-      active = false;
+      requestRef.current += 1;
     };
-  }, [language, date, foundCount, hintsUsed, savedName]);
+  }, [syncScores]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      void syncScoresRef.current({ force: true });
+    }, LEADERBOARD_CACHE_TTL_MS);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const refreshScores = async () => {
+    setIsRefreshing(true);
+    await syncScores({ force: true });
+    if (mountedRef.current) setIsRefreshing(false);
+  };
 
   const saveName = (event: React.FormEvent) => {
     event.preventDefault();
@@ -65,9 +98,19 @@ export function LeaderboardPanel({ language, date, foundCount, hintsUsed }: Lead
       <h2 id="scores-title" className="font-display text-xl font-bold text-foreground">
         {t(language, "dailyScores")}
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {t(language, usingFallback ? "databaseError" : "sharedScores")}
-      </p>
+      <div className="mt-1 flex items-start justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {t(language, usingFallback ? "databaseError" : "sharedScores")}
+        </p>
+        <button
+          type="button"
+          onClick={() => void refreshScores()}
+          disabled={isRefreshing}
+          className="shrink-0 text-xs font-semibold text-primary underline disabled:opacity-50"
+        >
+          {t(language, "refresh")}
+        </button>
+      </div>
       <form onSubmit={saveName} className="mt-3 flex gap-2">
         <input
           value={nameInput}

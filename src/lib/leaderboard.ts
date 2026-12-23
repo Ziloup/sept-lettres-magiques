@@ -13,6 +13,27 @@ export type LeaderboardEntry = {
 const ENTRIES_KEY = "roue:leaderboard:v1";
 const PLAYER_KEY = "roue:player:v1";
 
+export const LEADERBOARD_CACHE_TTL_MS = 5 * 60 * 1000;
+
+type SharedCacheEntry = {
+  entries: LeaderboardEntry[];
+  fetchedAt: number;
+};
+
+type DailyScoreInput = {
+  language: Language;
+  date: string;
+  name: string;
+  foundCount: number;
+  hintsUsed: number;
+};
+
+const sharedCache = new Map<string, SharedCacheEntry>();
+
+function sharedCacheKey(language: Language, date: string) {
+  return `${language}:${date}`;
+}
+
 function readEntries(): LeaderboardEntry[] {
   if (typeof localStorage === "undefined") return [];
   try {
@@ -74,13 +95,14 @@ export function setPlayerName(name: string) {
   localStorage.setItem(`${PLAYER_KEY}:name`, name.trim());
 }
 
+function compareEntries(a: LeaderboardEntry, b: LeaderboardEntry) {
+  return b.foundCount - a.foundCount || a.hintsUsed - b.hintsUsed || a.name.localeCompare(b.name);
+}
+
 export function getDailyEntries(language: Language, date: string) {
   return readEntries()
     .filter((entry) => entry.language === language && entry.date === date)
-    .sort(
-      (a, b) =>
-        b.foundCount - a.foundCount || a.hintsUsed - b.hintsUsed || a.name.localeCompare(b.name),
-    );
+    .sort(compareEntries);
 }
 
 export function saveDailyScore(input: {
@@ -113,25 +135,58 @@ export function saveDailyScore(input: {
   writeEntries(entries.slice(-200));
 }
 
-export async function fetchDailyEntries(language: Language, date: string) {
+function updateCachedDailyScore(input: DailyScoreInput) {
+  const key = sharedCacheKey(input.language, input.date);
+  const cached = sharedCache.get(key);
+  const name = input.name.trim();
+  if (!cached || !name) return;
+
+  const playerId = getPlayerId();
+  const entries = cached.entries.filter((entry) => entry.playerId !== playerId);
+  entries.push({
+    playerId,
+    name,
+    language: input.language,
+    date: input.date,
+    foundCount: input.foundCount,
+    hintsUsed: input.hintsUsed,
+    updatedAt: new Date().toISOString(),
+  });
+  entries.sort(compareEntries);
+  sharedCache.set(key, { ...cached, entries });
+}
+
+export async function fetchDailyEntries(
+  language: Language,
+  date: string,
+  { force = false }: { force?: boolean } = {},
+) {
+  const key = sharedCacheKey(language, date);
+  const cached = sharedCache.get(key);
+  if (!force && cached && Date.now() - cached.fetchedAt < LEADERBOARD_CACHE_TTL_MS) {
+    return cached.entries;
+  }
+
   const params = new URLSearchParams({ language, date });
   const response = await fetch(`/api/leaderboard?${params}`);
   if (!response.ok) throw new Error("Leaderboard request failed");
   const data = (await response.json()) as { entries?: LeaderboardEntry[] };
-  return Array.isArray(data.entries) ? data.entries : [];
+  const entries = Array.isArray(data.entries) ? data.entries : [];
+  sharedCache.set(key, { entries, fetchedAt: Date.now() });
+  return entries;
 }
 
-export async function postDailyScore(input: {
-  language: Language;
-  date: string;
-  name: string;
-  foundCount: number;
-  hintsUsed: number;
-}) {
-  const response = await fetch("/api/leaderboard", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...input, playerId: getPlayerId() }),
-  });
-  if (!response.ok) throw new Error("Leaderboard update failed");
+export async function postDailyScore(input: DailyScoreInput) {
+  try {
+    const response = await fetch("/api/leaderboard", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...input, playerId: getPlayerId() }),
+    });
+    if (!response.ok) throw new Error("Leaderboard update failed");
+    updateCachedDailyScore(input);
+  } catch (error) {
+    sharedCache.delete(sharedCacheKey(input.language, input.date));
+    throw error;
+  }
 }
