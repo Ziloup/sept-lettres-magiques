@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { Language } from "@/lib/languages";
 import {
+  fetchDailyEntries,
   getDailyEntries,
   getPlayerName,
-  saveDailyScore,
+  postDailyScore,
+  saveDailyScore as saveLocalScore,
   setPlayerName,
   type LeaderboardEntry,
 } from "@/lib/leaderboard";
@@ -19,11 +21,35 @@ type LeaderboardPanelProps = {
 export function LeaderboardPanel({ language, date, foundCount, hintsUsed }: LeaderboardPanelProps) {
   const [savedName, setSavedName] = useState(() => getPlayerName());
   const [nameInput, setNameInput] = useState(() => getPlayerName());
-  const [entries, setEntries] = useState<LeaderboardEntry[]>(() => getDailyEntries(language, date));
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [usingFallback, setUsingFallback] = useState(false);
 
   useEffect(() => {
-    if (savedName) saveDailyScore({ language, date, name: savedName, foundCount, hintsUsed });
-    setEntries(getDailyEntries(language, date));
+    let active = true;
+
+    const syncScores = async () => {
+      try {
+        if (savedName) {
+          await postDailyScore({ language, date, name: savedName, foundCount, hintsUsed });
+        }
+        const sharedEntries = await fetchDailyEntries(language, date);
+        if (!active) return;
+        setEntries(sharedEntries);
+        setUsingFallback(false);
+      } catch {
+        if (!active) return;
+        if (savedName) {
+          saveLocalScore({ language, date, name: savedName, foundCount, hintsUsed });
+        }
+        setEntries(getDailyEntries(language, date));
+        setUsingFallback(true);
+      }
+    };
+
+    void syncScores();
+    return () => {
+      active = false;
+    };
   }, [language, date, foundCount, hintsUsed, savedName]);
 
   const saveName = (event: React.FormEvent) => {
@@ -32,8 +58,6 @@ export function LeaderboardPanel({ language, date, foundCount, hintsUsed }: Lead
     if (!name) return;
     setPlayerName(name);
     setSavedName(name);
-    saveDailyScore({ language, date, name, foundCount, hintsUsed });
-    setEntries(getDailyEntries(language, date));
   };
 
   return (
@@ -41,13 +65,16 @@ export function LeaderboardPanel({ language, date, foundCount, hintsUsed }: Lead
       <h2 id="scores-title" className="font-display text-xl font-bold text-foreground">
         {t(language, "dailyScores")}
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">{t(language, "localPreview")}</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {t(language, usingFallback ? "databaseError" : "sharedScores")}
+      </p>
       <form onSubmit={saveName} className="mt-3 flex gap-2">
         <input
           value={nameInput}
           onChange={(event) => setNameInput(event.target.value)}
           placeholder={t(language, "namePlaceholder")}
           aria-label={t(language, "name")}
+          maxLength={40}
           className="min-w-0 flex-1 rounded-full border bg-background px-3 py-2 text-sm"
         />
         <button type="submit" className="rounded-full border px-3 py-2 text-sm font-semibold">

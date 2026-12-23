@@ -77,7 +77,10 @@ export function setPlayerName(name: string) {
 export function getDailyEntries(language: Language, date: string) {
   return readEntries()
     .filter((entry) => entry.language === language && entry.date === date)
-    .sort((a, b) => b.foundCount - a.foundCount || a.name.localeCompare(b.name));
+    .sort(
+      (a, b) =>
+        b.foundCount - a.foundCount || a.hintsUsed - b.hintsUsed || a.name.localeCompare(b.name),
+    );
 }
 
 export function saveDailyScore(input: {
@@ -108,4 +111,27 @@ export function saveDailyScore(input: {
     updatedAt: new Date().toISOString(),
   });
   writeEntries(entries.slice(-200));
+}
+
+export async function fetchDailyEntries(language: Language, date: string) {
+  const params = new URLSearchParams({ language, date });
+  const response = await fetch(`/api/leaderboard?${params}`);
+  if (!response.ok) throw new Error("Leaderboard request failed");
+  const data = (await response.json()) as { entries?: LeaderboardEntry[] };
+  return Array.isArray(data.entries) ? data.entries : [];
+}
+
+export async function postDailyScore(input: {
+  language: Language;
+  date: string;
+  name: string;
+  foundCount: number;
+  hintsUsed: number;
+}) {
+  const response = await fetch("/api/leaderboard", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...input, playerId: getPlayerId() }),
+  });
+  if (!response.ok) throw new Error("Leaderboard update failed");
 }
