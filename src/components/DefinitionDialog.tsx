@@ -1,0 +1,95 @@
+import { useEffect, useState } from "react";
+import { fetchDefinition, type DefinitionResult } from "@/lib/definitions";
+import { t } from "@/lib/i18n";
+import type { Language } from "@/lib/languages";
+
+type DefinitionDialogProps = {
+  language: Language;
+  word: string;
+  onClose: () => void;
+};
+
+export function DefinitionDialog({ language, word, onClose }: DefinitionDialogProps) {
+  const [result, setResult] = useState<DefinitionResult | null>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setResult(null);
+    setError(false);
+    fetchDefinition(language, word)
+      .then((value) => {
+        if (active) setResult(value);
+      })
+      .catch(() => {
+        if (active) setError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [language, word]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      role="presentation"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="definition-title"
+        className="max-h-[80dvh] w-full max-w-md overflow-y-auto rounded-2xl border bg-card p-5 shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm text-muted-foreground">{t(language, "definitions")}</p>
+            <h2 id="definition-title" className="mt-1 font-display text-2xl font-bold uppercase">
+              {word}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t(language, "close")}
+            autoFocus
+            className="rounded-full border px-3 py-1 text-sm"
+          >
+            ×
+          </button>
+        </div>
+        <div className="mt-4 text-sm leading-6 text-foreground">
+          {!result && !error && <p>{t(language, "definitionLoading")}</p>}
+          {error && <p>{t(language, "definitionError")}</p>}
+          {result && result.definitions.length === 0 && <p>{t(language, "noDefinition")}</p>}
+          {result && result.definitions.length > 0 && (
+            <ol className="list-decimal space-y-2 pl-5">
+              {result.definitions.map((definition) => (
+                <li key={definition}>{definition}</li>
+              ))}
+            </ol>
+          )}
+        </div>
+        {result && (
+          <a
+            href={result.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-4 inline-block text-xs text-primary underline"
+          >
+            {t(language, "definitionSource")}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}

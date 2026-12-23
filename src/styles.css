@@ -155,3 +155,116 @@
     color: var(--color-foreground);
   }
 }
+
+:root[data-language="fr"] {
+  --primary: oklch(0.45 0.15 265);
+  --accent: oklch(0.65 0.16 265);
+  --ring: oklch(0.65 0.16 265);
+}
+
+:root[data-language="en"] {
+  --primary: oklch(0.48 0.18 20);
+  --accent: oklch(0.65 0.17 20);
+  --ring: oklch(0.65 0.17 20);
+  --secondary: oklch(0.9 0.06 20);
+  --secondary-foreground: oklch(0.3 0.08 20);
+}
+
+:root[data-language="de"] {
+  --primary: oklch(0.52 0.14 75);
+  --accent: oklch(0.7 0.15 75);
+  --ring: oklch(0.7 0.15 75);
+  --secondary: oklch(0.9 0.08 75);
+  --secondary-foreground: oklch(0.3 0.08 75);
+}
+
+.dark[data-language="fr"] {
+  --primary: oklch(0.8 0.12 265);
+  --primary-foreground: oklch(0.2 0.05 265);
+  --accent: oklch(0.75 0.14 265);
+  --ring: oklch(0.75 0.14 265);
+}
+
+.dark[data-language="en"] {
+  --primary: oklch(0.78 0.14 20);
+  --primary-foreground: oklch(0.22 0.06 20);
+  --accent: oklch(0.75 0.15 20);
+  --ring: oklch(0.75 0.15 20);
+  --secondary: oklch(0.35 0.08 20);
+  --secondary-foreground: oklch(0.95 0.03 20);
+}
+
+.dark[data-language="de"] {
+  --primary: oklch(0.82 0.13 75);
+  --primary-foreground: oklch(0.25 0.06 75);
+  --accent: oklch(0.8 0.14 75);
+  --ring: oklch(0.8 0.14 75);
+  --secondary: oklch(0.35 0.07 75);
+  --secondary-foreground: oklch(0.95 0.03 75);
+}
+
+.language-screen {
+  animation: language-swipe 320ms ease-out both;
+}
+
+.tile-reel {
+  animation: tile-reel 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.archive-pangram {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 16px var(--muted);
+}
+
+.pangram-celebration {
+  animation: pangram-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes language-swipe {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes tile-reel {
+  0% {
+    opacity: 0.35;
+    transform: translateY(-14px) rotate(-8deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(3px) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0);
+  }
+}
+
+@keyframes pangram-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 8px var(--muted);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px var(--accent),
+      0 0 24px var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .language-screen,
+  .tile-reel,
+  .pangram-celebration {
+    animation: none !important;
+  }
+}

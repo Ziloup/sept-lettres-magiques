@@ -1,7 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Shuffle } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { hintFor, isValid, normalize, puzzleForDay, usedTiles, type Puzzle } from "@/lib/wordwheel";
+import { Archive, Moon, Shuffle, Sun, Users } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArchivePanel } from "@/components/ArchivePanel";
+import { DefinitionDialog } from "@/components/DefinitionDialog";
+import { LeaderboardPanel } from "@/components/LeaderboardPanel";
+import { dateKey } from "@/lib/dates";
+import { t } from "@/lib/i18n";
+import { isLanguage, LANGUAGES, LANGUAGE_CONFIG, type Language } from "@/lib/languages";
+import { loadDictionary, normalizeWord, puzzleForLanguage } from "@/lib/puzzles";
+import { readProgress, writeProgress, type Progress } from "@/lib/progress";
+import { hintFor, isValid, usedTiles, type Puzzle } from "@/lib/wordwheel";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -21,255 +29,498 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const today = () => new Date().toLocaleDateString("fr-CA");
+const INITIAL_ORDER = [0, 1, 2, 3, 4, 5, 6, 7];
+const EMPTY_PROGRESS: Progress = { found: [], revealed: false };
 
-function Index() {
+function shuffled(order: number[]) {
+  const next = [...order];
+  for (let index = next.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    const value = next[index]!;
+    next[index] = next[other]!;
+    next[other] = value;
+  }
+  return next;
+}
+
+function wheelPosition(index: number) {
+  const angle = (index / 8) * 2 * Math.PI - Math.PI / 2;
+  return {
+    left: `${50 + 36 * Math.cos(angle)}%`,
+    top: `${50 + 36 * Math.sin(angle)}%`,
+  };
+}
+
+function ProgressRing({ total, found }: { total: number; found: number }) {
+  const segments = Math.max(total, 1);
+  const segmentLength = 100 / segments;
+  return (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute"
+      style={{ inset: "-12px", width: "calc(100% + 24px)", height: "calc(100% + 24px)" }}
+      viewBox="0 0 100 100"
+    >
+      <g transform="rotate(-90 50 50)">
+        {Array.from({ length: segments }, (_, index) => (
+          <circle
+            key={index}
+            cx="50"
+            cy="50"
+            r="47"
+            pathLength="100"
+            fill="none"
+            stroke={index < found ? "var(--accent)" : "var(--muted)"}
+            strokeWidth="1.5"
+            strokeDasharray={`${segmentLength * 0.72} ${segmentLength * 0.28}`}
+            strokeDashoffset={-index * segmentLength}
+          />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+export function Index() {
+  const [language, setLanguage] = useState<Language>(() => {
+    if (typeof window === "undefined") return "fr";
+    const saved = localStorage.getItem("roue:language");
+    return saved && isLanguage(saved) ? saved : "fr";
+  });
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [today] = useState(() => dateKey());
+  const [words, setWords] = useState<string[]>([]);
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
-  const [date, setDate] = useState("");
-  const [found, setFound] = useState<string[]>([]);
+  const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
   const [input, setInput] = useState("");
-  const [picks, setPicks] = useState<number[]>([]); // tile indices tapped, in order (0 = centre)
-  const [msg, setMsg] = useState("");
-  const [open, setOpen] = useState(false);
-  const [revealed, setRevealed] = useState(false);
-  const [bad, setBad] = useState(false);
+  const [picks, setPicks] = useState<number[]>([]);
+  const [message, setMessage] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [hint, setHint] = useState<{ prefix: string; length: number } | null>(null);
   const [hintN, setHintN] = useState(0);
-  const [order, setOrder] = useState([0, 1, 2, 3, 4, 5, 6, 7]); // display slot -> outer tile index
+  const [bad, setBad] = useState(false);
+  const [order, setOrder] = useState(INITIAL_ORDER);
+  const [shuffleKey, setShuffleKey] = useState(0);
+  const [isShuffling, setIsShuffling] = useState(false);
+  const [pangramCelebration, setPangramCelebration] = useState(false);
+  const [panel, setPanel] = useState<"archive" | "scores" | null>(null);
+  const [definitionWord, setDefinitionWord] = useState<string | null>(null);
+  const shuffleTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
-    const d = today();
-    setDate(d);
-    fetch("/mots.txt")
-      .then((r) => r.text())
-      .then((t) => {
-        const p = puzzleForDay(t.split("\n"), d);
-        setPuzzle(p);
-        // Key by the puzzle itself so progress from an older wheel (same day) never leaks in.
-        const saved = JSON.parse(
-          localStorage.getItem(`roue-${d}-${p.center}-${p.pangram}`) ?? "{}",
-        ) as { found?: string[]; revealed?: boolean };
-        setFound(saved.found ?? []);
-        setRevealed(saved.revealed ?? false);
-      });
+    const saved = localStorage.getItem("roue:theme");
+    const initial =
+      saved === "dark" || saved === "light"
+        ? saved
+        : window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
+    setTheme(initial);
   }, []);
 
   useEffect(() => {
-    if (date && puzzle)
-      localStorage.setItem(
-        `roue-${date}-${puzzle.center}-${puzzle.pangram}`,
-        JSON.stringify({ found, revealed }),
-      );
-  }, [found, revealed, date, puzzle]);
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("roue:theme", theme);
+  }, [theme]);
 
-  const solSet = useMemo(() => new Set(puzzle?.solutions), [puzzle]);
+  useEffect(() => {
+    document.documentElement.dataset["language"] = language;
+    localStorage.setItem("roue:language", language);
+    document.title = t(language, "title");
+  }, [language]);
 
-  if (!puzzle)
-    return (
-      <main className="flex min-h-screen items-center justify-center text-muted-foreground">
-        Préparation de la roue…
-      </main>
-    );
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const w = normalize(input);
+  useEffect(() => {
+    let active = true;
+    if (shuffleTimer.current) window.clearTimeout(shuffleTimer.current);
+    setPuzzle(null);
+    setWords([]);
+    setProgress(EMPTY_PROGRESS);
     setInput("");
     setPicks([]);
-    if (revealed) return;
-    setBad(true);
-    if (w.length < 4) return setMsg("Au moins 4 lettres");
-    if (!w.includes(puzzle.center))
-      return setMsg(`Il faut la lettre ${puzzle.center.toUpperCase()}`);
-    if (!isValid(w, puzzle.center, puzzle.pangram))
-      return setMsg("Chaque lettre de la roue une seule fois");
-    if (found.includes(w)) return setMsg("Déjà trouvé");
-    if (!solSet.has(w)) return setMsg("Mot inconnu");
+    setMessage("");
+    setShowAll(false);
+    setHint(null);
+    setHintN(0);
     setBad(false);
-    if (hint && w.startsWith(hint.prefix) && w.length === hint.length) setHint(null);
-    setFound([w, ...found]);
-    setMsg(w.length === 9 ? "🎉 Le super mot !" : "Bravo !");
-  };
+    setOrder(INITIAL_ORDER);
+    setIsShuffling(false);
+    setPangramCelebration(false);
+    setPanel(null);
+    setDefinitionWord(null);
 
-  const tiles = [puzzle.center, ...puzzle.outer];
-  const tapped = picks.length === input.length && picks.every((k, j) => tiles[k] === input[j]);
-  const used = tapped ? tiles.map((_, k) => picks.includes(k)) : usedTiles(normalize(input), tiles);
-  const tap = (k: number) => {
-    setPicks([...(tapped ? picks : []), k]);
-    setInput(input + tiles[k]);
-    setMsg("");
-  };
-  const shuffle = () => setOrder([...order].sort(() => Math.random() - 0.5));
-  const shown = revealed ? puzzle.solutions : found;
-  const recent = shown.slice(0, 8);
-  const rest = shown.slice(8);
-  const pos = (i: number) => {
-    const a = (i / 8) * 2 * Math.PI - Math.PI / 2;
-    return { left: `${50 + 36 * Math.cos(a)}%`, top: `${50 + 36 * Math.sin(a)}%` };
-  };
-  const Word = ({ w }: { w: string }) => (
-    <span
-      className={`rounded-full px-3 py-1 text-sm uppercase tracking-wide ${found.includes(w) ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"} ${new Set(w).size === 9 ? "ring-2 ring-accent font-bold" : ""}`}
-    >
-      {w}
-    </span>
+    loadDictionary(language)
+      .then((loadedWords) => {
+        if (!active) return;
+        const nextPuzzle = puzzleForLanguage(loadedWords, today, language);
+        setWords(loadedWords);
+        setPuzzle(nextPuzzle);
+        setProgress(readProgress(language, today, nextPuzzle));
+      })
+      .catch(() => {
+        if (active) setMessage(t(language, "definitionError"));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [language, today]);
+
+  useEffect(() => {
+    if (puzzle) writeProgress(language, today, puzzle, progress);
+  }, [language, today, puzzle, progress]);
+
+  useEffect(
+    () => () => {
+      if (shuffleTimer.current) window.clearTimeout(shuffleTimer.current);
+    },
+    [],
   );
 
+  const found = progress.found;
+  const revealed = progress.revealed;
+  const solutions = useMemo(() => new Set(puzzle?.solutions ?? []), [puzzle]);
+  const tiles = puzzle ? [puzzle.center, ...puzzle.outer] : [];
+  const normalizedInput = normalizeWord(input, language);
+  const tapped =
+    picks.length === normalizedInput.length &&
+    picks.every((tileIndex, index) => tiles[tileIndex] === normalizedInput[index]);
+  const used = tapped
+    ? tiles.map((_, index) => picks.includes(index))
+    : usedTiles(normalizedInput, tiles);
+  const shown = puzzle ? (revealed ? puzzle.solutions : found) : [];
+  const recent = shown.slice(0, 8);
+  const rest = shown.slice(8);
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!puzzle || revealed) return;
+    const word = normalizeWord(input, language);
+    setInput("");
+    setPicks([]);
+    setBad(true);
+    if (word.length < 4) return setMessage(t(language, "minLetters"));
+    if (!word.includes(puzzle.center))
+      return setMessage(t(language, "centerRequired", { letter: puzzle.center.toUpperCase() }));
+    if (!isValid(word, puzzle.center, puzzle.pangram)) return setMessage(t(language, "tileOnce"));
+    if (found.includes(word)) return setMessage(t(language, "alreadyFound"));
+    if (!solutions.has(word)) return setMessage(t(language, "unknownWord"));
+
+    setBad(false);
+    if (hint && word.startsWith(hint.prefix) && word.length === hint.length) setHint(null);
+    setProgress((current) => ({ ...current, found: [word, ...current.found] }));
+    const isPangram = word === puzzle.pangram;
+    if (isPangram) setPangramCelebration(true);
+    setMessage(t(language, isPangram ? "superWordFound" : "bravo"));
+  };
+
+  const tap = (tileIndex: number) => {
+    const tile = tiles[tileIndex];
+    if (!tile) return;
+    setPicks((current) => [...(tapped ? current : []), tileIndex]);
+    setInput((current) => current + tile);
+    setMessage("");
+  };
+
+  const shuffle = () => {
+    if (isShuffling || !puzzle) return;
+    setIsShuffling(true);
+    setOrder((current) => shuffled(current));
+    setShuffleKey((current) => current + 1);
+    shuffleTimer.current = window.setTimeout(() => setIsShuffling(false), 700);
+  };
+
+  const renderWord = (word: string) => {
+    if (!puzzle) return null;
+    const isPangram = word === puzzle.pangram;
+    return (
+      <button
+        key={word}
+        type="button"
+        onClick={() => setDefinitionWord(word)}
+        aria-label={t(language, "openDefinition", { word })}
+        className={`rounded-full px-3 py-1 text-sm uppercase tracking-wide ${
+          found.includes(word)
+            ? "bg-primary text-primary-foreground"
+            : "bg-muted text-muted-foreground"
+        } ${isPangram ? "archive-pangram ring-2 ring-accent font-bold" : ""} ${
+          isPangram && pangramCelebration ? "pangram-celebration" : ""
+        }`}
+      >
+        {word}
+      </button>
+    );
+  };
+
   return (
-    <main className="fixed inset-0 mx-auto flex h-[100dvh] max-w-xl touch-manipulation flex-col items-center gap-3 overflow-hidden overscroll-none px-4 pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:py-6">
-      <header className="text-center">
-        <h1 className="font-display text-3xl font-bold sm:text-4xl text-foreground">
-          La Roue des Mots
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {new Date().toLocaleDateString("fr-FR", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-          })}
-        </p>
-      </header>
-
-      <section className="w-full rounded-2xl border bg-card p-3 sm:p-4">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="font-semibold text-foreground">
-            {found.length}/{puzzle.solutions.length} mots trouvés
-          </span>
-          {rest.length > 0 && (
-            <button onClick={() => setOpen(!open)} className="text-sm text-primary underline">
-              {open ? "Masquer" : `Voir tout (+${rest.length})`}
-            </button>
-          )}
-        </div>
-        <div className="flex max-h-[4.75rem] flex-wrap gap-2 overflow-hidden">
-          {recent.length ? (
-            recent.map((w) => <Word key={w} w={w} />)
-          ) : (
-            <span className="text-sm text-muted-foreground">Aucun mot pour l'instant</span>
-          )}
-        </div>
-        {open && (
-          <div className="mt-2 flex max-h-[30dvh] flex-wrap gap-2 overflow-y-auto border-t pt-2">
-            {rest.map((w) => (
-              <Word key={w} w={w} />
-            ))}
+    <div
+      data-language={language}
+      className="mx-auto min-h-[100dvh] w-full max-w-2xl bg-background text-foreground"
+    >
+      <div
+        key={language}
+        className="language-screen mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col items-center gap-3 px-4 py-5"
+      >
+        <header className="flex w-full flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 text-center">
+            <h1 className="font-display text-3xl font-bold text-foreground sm:text-4xl">
+              {t(language, "title")}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {new Intl.DateTimeFormat(LANGUAGE_CONFIG[language].locale, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              }).format(new Date())}
+            </p>
           </div>
-        )}
-      </section>
+          <div className="flex items-center gap-2">
+            <div
+              className="flex rounded-full border bg-card p-1"
+              aria-label={t(language, "language")}
+            >
+              {LANGUAGES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-label={LANGUAGE_CONFIG[item].label}
+                  aria-pressed={language === item}
+                  onClick={() => setLanguage(item)}
+                  className={`rounded-full px-2 py-1 text-lg transition-colors ${
+                    language === item ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                  }`}
+                >
+                  {LANGUAGE_CONFIG[item].flag}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              aria-label={t(language, theme === "dark" ? "lightMode" : "darkMode")}
+              className="rounded-full border bg-card p-2 text-foreground"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
+        </header>
 
-      <div className="flex w-full items-center justify-between gap-2">
-        {!revealed ? (
-          <>
-            <button
-              onClick={() => {
-                if (hint) return setHint(null);
-                setHint(hintFor(puzzle.solutions, found, hintN));
-                setHintN(hintN + 1);
-              }}
-              className="rounded-full border px-4 py-2 text-sm font-semibold text-foreground"
-            >
-              💡 Indice
-            </button>
-            <button
-              onClick={() =>
-                confirm("Révéler toutes les solutions ?") && (setRevealed(true), setOpen(true))
-              }
-              className="text-sm text-muted-foreground underline"
-            >
-              Révéler les solutions
-            </button>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Super mot : <strong className="uppercase text-foreground">{puzzle.pangram}</strong> —
-            nouvelle roue demain !
-          </p>
-        )}
-      </div>
-      {hint && !revealed && (
-        <p className="text-sm text-foreground">
-          Un mot de <strong>{hint.length}</strong> lettres commence par{" "}
-          <strong className="uppercase">{hint.prefix}</strong>
-        </p>
-      )}
-
-      <div className="flex w-full flex-1 items-center justify-center">
-        <div className="relative aspect-square w-[min(19rem,78vw,42dvh)] touch-manipulation select-none">
-          {order.map((t, i) => (
-            <button
-              key={t}
-              disabled={used[t + 1]}
-              onClick={() => tap(t + 1)}
-              style={pos(i)}
-              className="absolute flex h-[28%] w-[28%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-secondary text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold uppercase text-secondary-foreground shadow transition-all duration-300 hover:scale-105 disabled:opacity-40 disabled:hover:scale-100"
-            >
-              {puzzle.outer[t]}
-            </button>
-          ))}
+        <nav className="flex flex-wrap justify-center gap-2" aria-label={t(language, "archive")}>
           <button
-            disabled={used[0]}
-            onClick={() => tap(0)}
-            className="absolute left-1/2 top-1/2 flex h-[40%] w-[40%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-[clamp(1.75rem,8vw,2.25rem)] font-bold uppercase text-primary-foreground shadow-lg disabled:opacity-60"
+            type="button"
+            onClick={() => setPanel(panel === "archive" ? null : "archive")}
+            aria-pressed={panel === "archive"}
+            className="flex items-center gap-2 rounded-full border bg-card px-3 py-2 text-sm"
           >
-            {puzzle.center}
+            <Archive className="h-4 w-4" />
+            {t(language, "archive")}
           </button>
-        </div>
-      </div>
+          <button
+            type="button"
+            onClick={() => setPanel(panel === "scores" ? null : "scores")}
+            aria-pressed={panel === "scores"}
+            className="flex items-center gap-2 rounded-full border bg-card px-3 py-2 text-sm"
+          >
+            <Users className="h-4 w-4" />
+            {t(language, "dailyScores")}
+          </button>
+        </nav>
 
-      <form onSubmit={submit} className="flex w-full gap-2">
-        <button
-          type="button"
-          onClick={shuffle}
-          aria-label="Mélanger"
-          className="flex shrink-0 items-center justify-center rounded-full border bg-card px-3 text-foreground"
-        >
-          <Shuffle className="h-5 w-5" />
-        </button>
-        <input
-          value={input}
-          onChange={(e) => {
-            setInput(e.target.value);
-            setMsg("");
-          }}
-          disabled={revealed}
-          placeholder="Tapez un mot…"
-          aria-label="Mot"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          className="min-w-0 flex-1 rounded-full border bg-background px-4 py-3 text-base uppercase tracking-widest text-foreground"
+        {panel === "archive" && puzzle && (
+          <ArchivePanel language={language} words={words} today={today} />
+        )}
+        {panel === "scores" && puzzle && (
+          <LeaderboardPanel language={language} date={today} foundCount={found.length} />
+        )}
+
+        {!puzzle ? (
+          <main className="flex flex-1 items-center justify-center text-muted-foreground">
+            {message || t(language, "loading")}
+          </main>
+        ) : (
+          <main className="flex w-full flex-1 flex-col items-center gap-3">
+            <section className="w-full rounded-2xl border bg-card p-3 sm:p-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="font-semibold text-foreground">
+                  {t(language, "foundCount", {
+                    found: found.length,
+                    total: puzzle.solutions.length,
+                  })}
+                </span>
+                {rest.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll(!showAll)}
+                    className="text-sm text-primary underline"
+                  >
+                    {showAll ? t(language, "hide") : t(language, "showAll", { count: rest.length })}
+                  </button>
+                )}
+              </div>
+              <div className="flex max-h-[4.75rem] flex-wrap gap-2 overflow-hidden">
+                {recent.length ? (
+                  recent.map(renderWord)
+                ) : (
+                  <span className="text-sm text-muted-foreground">{t(language, "noWords")}</span>
+                )}
+              </div>
+              {showAll && (
+                <div className="mt-2 flex max-h-[30dvh] flex-wrap gap-2 overflow-y-auto border-t pt-2">
+                  {rest.map(renderWord)}
+                </div>
+              )}
+            </section>
+
+            <div className="flex w-full items-center justify-between gap-2">
+              {!revealed ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (hint) return setHint(null);
+                      setHint(hintFor(puzzle.solutions, found, hintN));
+                      setHintN(hintN + 1);
+                    }}
+                    className="rounded-full border px-4 py-2 text-sm font-semibold text-foreground"
+                  >
+                    {t(language, "hint")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!window.confirm(t(language, "confirmReveal"))) return;
+                      setProgress((current) => ({ ...current, revealed: true }));
+                      setShowAll(true);
+                    }}
+                    className="text-sm text-muted-foreground underline"
+                  >
+                    {t(language, "reveal")}
+                  </button>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t(language, "superWord", { word: puzzle.pangram.toUpperCase() })} —{" "}
+                  {t(language, "nextDay")}
+                </p>
+              )}
+            </div>
+            {hint && !revealed && (
+              <p className="text-sm text-foreground">
+                {t(language, "hintText", {
+                  length: hint.length,
+                  prefix: hint.prefix.toUpperCase(),
+                })}
+              </p>
+            )}
+
+            <div className="flex w-full flex-1 items-center justify-center py-3">
+              <div className="relative aspect-square w-[min(19rem,78vw,42dvh)] touch-manipulation select-none">
+                <ProgressRing total={puzzle.solutions.length} found={found.length} />
+                {order.map((tileIndex, index) => {
+                  const tile = puzzle.outer[tileIndex];
+                  if (!tile) return null;
+                  return (
+                    <div
+                      key={tileIndex}
+                      className="absolute flex h-[28%] w-[28%] -translate-x-1/2 -translate-y-1/2 items-center justify-center transition-[left,top] duration-500"
+                      style={wheelPosition(index)}
+                    >
+                      <button
+                        key={`${tileIndex}-${shuffleKey}`}
+                        type="button"
+                        disabled={used[tileIndex + 1] || isShuffling}
+                        onClick={() => tap(tileIndex + 1)}
+                        style={{ animationDelay: `${index * 35}ms` }}
+                        className={`h-full w-full rounded-full bg-secondary text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold uppercase text-secondary-foreground shadow transition-transform duration-300 hover:scale-105 disabled:opacity-40 disabled:hover:scale-100 ${
+                          isShuffling ? "tile-reel" : ""
+                        }`}
+                      >
+                        {tile}
+                      </button>
+                    </div>
+                  );
+                })}
+                <div className="absolute left-1/2 top-1/2 flex h-[40%] w-[40%] -translate-x-1/2 -translate-y-1/2 items-center justify-center">
+                  <button
+                    type="button"
+                    disabled={used[0] || isShuffling}
+                    onClick={() => tap(0)}
+                    className="h-full w-full rounded-full bg-primary text-[clamp(1.75rem,8vw,2.25rem)] font-bold uppercase text-primary-foreground shadow-lg disabled:opacity-60"
+                  >
+                    {puzzle.center}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={submit} className="flex w-full gap-2">
+              <button
+                type="button"
+                onClick={shuffle}
+                disabled={isShuffling}
+                aria-label={t(language, "shuffle")}
+                className="flex shrink-0 items-center justify-center rounded-full border bg-card px-3 text-foreground disabled:opacity-50"
+              >
+                <Shuffle className="h-5 w-5" />
+              </button>
+              <input
+                value={input}
+                onChange={(event) => {
+                  setInput(event.target.value);
+                  setMessage("");
+                }}
+                disabled={revealed}
+                placeholder={t(language, "inputPlaceholder")}
+                aria-label={t(language, "wordLabel")}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                className="min-w-0 flex-1 rounded-full border bg-background px-4 py-3 text-base uppercase tracking-widest text-foreground"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setInput(input.slice(0, -1));
+                  setPicks(picks.slice(0, -1));
+                }}
+                aria-label={t(language, "clear")}
+                className="rounded-full border px-4 py-3"
+              >
+                ⌫
+              </button>
+              <button
+                type="submit"
+                disabled={revealed}
+                className="rounded-full bg-primary px-4 py-3 font-semibold text-primary-foreground sm:px-5"
+              >
+                {t(language, "submit")}
+              </button>
+            </form>
+            {message ? (
+              <p
+                role="status"
+                aria-live="assertive"
+                className={`rounded-full px-5 py-2 text-base font-bold shadow ${
+                  bad
+                    ? "bg-destructive text-destructive-foreground"
+                    : "bg-primary text-primary-foreground"
+                }`}
+              >
+                {message}
+              </p>
+            ) : (
+              <p className="h-10 shrink-0" />
+            )}
+          </main>
+        )}
+      </div>
+      {definitionWord && puzzle && (
+        <DefinitionDialog
+          language={language}
+          word={definitionWord}
+          onClose={() => setDefinitionWord(null)}
         />
-        <button
-          type="button"
-          onClick={() => {
-            setInput(input.slice(0, -1));
-            setPicks(picks.slice(0, -1));
-          }}
-          aria-label="Effacer"
-          className="rounded-full border px-4 py-3"
-        >
-          ⌫
-        </button>
-        <button
-          type="submit"
-          disabled={revealed}
-          className="rounded-full bg-primary px-4 py-3 font-semibold sm:px-5 text-primary-foreground"
-        >
-          Valider
-        </button>
-      </form>
-      {msg ? (
-        <p
-          role="status"
-          aria-live="assertive"
-          className={`rounded-full px-5 py-2 text-base font-bold shadow ${bad ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground"}`}
-        >
-          {msg}
-        </p>
-      ) : (
-        <p className="h-10 shrink-0" />
       )}
-    </main>
+    </div>
   );
 }
