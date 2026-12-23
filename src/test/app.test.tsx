@@ -31,6 +31,24 @@ describe("app screen", () => {
     vi.unstubAllGlobals();
   });
 
+  it("counts a hint in the daily score panel", async () => {
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "💡 Indice" }));
+    expect(
+      await screen.findByRole("button", { name: "Voir la définition sans révéler le mot" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Scores du jour" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Votre nom" }), {
+      target: { value: "Ada" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText(/1 indice/)).toBeInTheDocument();
+  });
+
   it("switches languages and opens the archive", async () => {
     render(<Index />);
 

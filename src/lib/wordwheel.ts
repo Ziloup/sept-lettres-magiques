@@ -57,12 +57,18 @@ export function allowedPangram(w: string) {
   return ["a", "i", "t", "s"].filter((c) => w.includes(c)).length <= 3;
 }
 
-/** Hint for an unfound word: its first letters and length. */
-export function hintFor(solutions: string[], found: string[], level: number) {
+export type Hint = {
+  word: string;
+  prefix: string;
+  length: number;
+};
+
+/** Hint for an unfound word: its first letters and length, plus the hidden target. */
+export function hintFor(solutions: string[], found: string[], level: number): Hint | null {
   const left = solutions.filter((w) => !found.includes(w));
   if (!left.length) return null;
   const w = left[level % left.length]!;
-  return { prefix: w.slice(0, 2), length: w.length };
+  return { word: w, prefix: w.slice(0, 2), length: w.length };
 }
 
 export const RARE = /[jkqwxyz]/;

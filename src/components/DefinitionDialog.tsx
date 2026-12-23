@@ -6,10 +6,16 @@ import type { Language } from "@/lib/languages";
 type DefinitionDialogProps = {
   language: Language;
   word: string;
+  showWord?: boolean;
   onClose: () => void;
 };
 
-export function DefinitionDialog({ language, word, onClose }: DefinitionDialogProps) {
+export function DefinitionDialog({
+  language,
+  word,
+  showWord = true,
+  onClose,
+}: DefinitionDialogProps) {
   const [result, setResult] = useState<DefinitionResult | null>(null);
   const [error, setError] = useState(false);
 
@@ -54,7 +60,7 @@ export function DefinitionDialog({ language, word, onClose }: DefinitionDialogPr
           <div>
             <p className="text-sm text-muted-foreground">{t(language, "definitions")}</p>
             <h2 id="definition-title" className="mt-1 font-display text-2xl font-bold uppercase">
-              {word}
+              {showWord ? word : t(language, "hintDefinition")}
             </h2>
           </div>
           <button
@@ -81,7 +87,7 @@ export function DefinitionDialog({ language, word, onClose }: DefinitionDialogPr
         </div>
         {result && (
           <a
-            href={result.sourceUrl}
+            href={showWord ? result.sourceUrl : "https://www.wiktionary.org/"}
             target="_blank"
             rel="noreferrer"
             className="mt-4 inline-block text-xs text-primary underline"

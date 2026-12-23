@@ -16,10 +16,23 @@ describe("daily leaderboard", () => {
 
   it("updates the same player instead of duplicating them", () => {
     setPlayerName("Ada");
-    saveDailyScore({ language: "fr", date: "2026-12-23", name: "Ada", foundCount: 2 });
-    saveDailyScore({ language: "fr", date: "2026-12-23", name: "Ada", foundCount: 5 });
+    saveDailyScore({
+      language: "fr",
+      date: "2026-12-23",
+      name: "Ada",
+      foundCount: 2,
+      hintsUsed: 1,
+    });
+    saveDailyScore({
+      language: "fr",
+      date: "2026-12-23",
+      name: "Ada",
+      foundCount: 5,
+      hintsUsed: 2,
+    });
 
     expect(getDailyEntries("fr", "2026-12-23")).toHaveLength(1);
     expect(getDailyEntries("fr", "2026-12-23")[0]?.foundCount).toBe(5);
+    expect(getDailyEntries("fr", "2026-12-23")[0]?.hintsUsed).toBe(2);
   });
 });

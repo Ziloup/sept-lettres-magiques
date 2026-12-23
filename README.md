@@ -22,7 +22,7 @@ bun run build
 ## Basic version notes
 
 - Language-specific dictionaries and daily puzzles are included for French, English, and German.
-- The daily score panel is a **local browser preview**. Shared multi-player leaderboard storage is not configured yet.
+- The daily score panel is a **local browser preview**. Shared multi-player leaderboard storage is not configured yet; a ready-to-apply Postgres schema is in `db/schema.sql`.
 - Definitions use an attributed Wiktionary fallback. Licensed Larousse, Duden, and Oxford integrations are still pending.
 - See `THIRD_PARTY_NOTICES.md` for word-list and definition-data attribution.
 

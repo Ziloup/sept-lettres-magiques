@@ -38,7 +38,11 @@ describe("wordwheel", () => {
     expect(buildPuzzle(["statiques", "abcdeefgh"], 1).pangram).toBe("abcdeefgh");
   });
   it("hint points to an unfound word", () => {
-    expect(hintFor(["face", "bade"], ["face"], 0)).toEqual({ prefix: "ba", length: 4 });
+    expect(hintFor(["face", "bade"], ["face"], 0)).toEqual({
+      word: "bade",
+      prefix: "ba",
+      length: 4,
+    });
     expect(hintFor(["face"], ["face"], 0)).toBeNull();
   });
   it("normalizes accents", () => expect(normalize("Élève")).toBe("eleve"));

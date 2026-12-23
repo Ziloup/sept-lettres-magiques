@@ -6,6 +6,7 @@ export type LeaderboardEntry = {
   language: Language;
   date: string;
   foundCount: number;
+  hintsUsed: number;
   updatedAt: string;
 };
 
@@ -17,16 +18,32 @@ function readEntries(): LeaderboardEntry[] {
   try {
     const value = JSON.parse(localStorage.getItem(ENTRIES_KEY) ?? "[]") as unknown;
     if (!Array.isArray(value)) return [];
-    return value.filter((entry): entry is LeaderboardEntry => {
-      if (!entry || typeof entry !== "object") return false;
+    return value.flatMap((entry): LeaderboardEntry[] => {
+      if (!entry || typeof entry !== "object") return [];
       const candidate = entry as Partial<LeaderboardEntry>;
-      return (
-        typeof candidate.playerId === "string" &&
-        typeof candidate.name === "string" &&
-        typeof candidate.language === "string" &&
-        typeof candidate.date === "string" &&
-        typeof candidate.foundCount === "number"
-      );
+      if (
+        typeof candidate.playerId !== "string" ||
+        typeof candidate.name !== "string" ||
+        typeof candidate.language !== "string" ||
+        typeof candidate.date !== "string" ||
+        typeof candidate.foundCount !== "number"
+      ) {
+        return [];
+      }
+      return [
+        {
+          playerId: candidate.playerId,
+          name: candidate.name,
+          language: candidate.language as Language,
+          date: candidate.date,
+          foundCount: candidate.foundCount,
+          hintsUsed:
+            typeof candidate.hintsUsed === "number" && Number.isFinite(candidate.hintsUsed)
+              ? Math.max(0, Math.floor(candidate.hintsUsed))
+              : 0,
+          updatedAt: typeof candidate.updatedAt === "string" ? candidate.updatedAt : "",
+        },
+      ];
     });
   } catch {
     return [];
@@ -68,6 +85,7 @@ export function saveDailyScore(input: {
   date: string;
   name: string;
   foundCount: number;
+  hintsUsed?: number;
 }) {
   const name = input.name.trim();
   if (!name) return;
@@ -86,6 +104,7 @@ export function saveDailyScore(input: {
     language: input.language,
     date: input.date,
     foundCount: Math.max(0, input.foundCount),
+    hintsUsed: Math.max(0, Math.floor(input.hintsUsed ?? 0)),
     updatedAt: new Date().toISOString(),
   });
   writeEntries(entries.slice(-200));

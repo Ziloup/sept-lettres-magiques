@@ -9,7 +9,7 @@ import { t } from "@/lib/i18n";
 import { isLanguage, LANGUAGES, LANGUAGE_CONFIG, type Language } from "@/lib/languages";
 import { loadDictionary, normalizeWord, puzzleForLanguage } from "@/lib/puzzles";
 import { readProgress, writeProgress, type Progress } from "@/lib/progress";
-import { hintFor, isValid, usedTiles, type Puzzle } from "@/lib/wordwheel";
+import { hintFor, isValid, usedTiles, type Hint, type Puzzle } from "@/lib/wordwheel";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/")({
 });
 
 const INITIAL_ORDER = [0, 1, 2, 3, 4, 5, 6, 7];
-const EMPTY_PROGRESS: Progress = { found: [], revealed: false };
+const EMPTY_PROGRESS: Progress = { found: [], revealed: false, hintsUsed: 0 };
 
 function shuffled(order: number[]) {
   const next = [...order];
@@ -96,7 +96,7 @@ export function Index() {
   const [picks, setPicks] = useState<number[]>([]);
   const [message, setMessage] = useState("");
   const [showAll, setShowAll] = useState(false);
-  const [hint, setHint] = useState<{ prefix: string; length: number } | null>(null);
+  const [hint, setHint] = useState<Hint | null>(null);
   const [hintN, setHintN] = useState(0);
   const [bad, setBad] = useState(false);
   const [order, setOrder] = useState(INITIAL_ORDER);
@@ -104,7 +104,10 @@ export function Index() {
   const [isShuffling, setIsShuffling] = useState(false);
   const [pangramCelebration, setPangramCelebration] = useState(false);
   const [panel, setPanel] = useState<"archive" | "scores" | null>(null);
-  const [definitionWord, setDefinitionWord] = useState<string | null>(null);
+  const [definitionWord, setDefinitionWord] = useState<{
+    word: string;
+    showWord: boolean;
+  } | null>(null);
   const shuffleTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -236,7 +239,7 @@ export function Index() {
       <button
         key={word}
         type="button"
-        onClick={() => setDefinitionWord(word)}
+        onClick={() => setDefinitionWord({ word, showWord: true })}
         aria-label={t(language, "openDefinition", { word })}
         className={`rounded-full px-3 py-1 text-sm uppercase tracking-wide ${
           found.includes(word)
@@ -329,7 +332,12 @@ export function Index() {
           <ArchivePanel language={language} words={words} today={today} />
         )}
         {panel === "scores" && puzzle && (
-          <LeaderboardPanel language={language} date={today} foundCount={found.length} />
+          <LeaderboardPanel
+            language={language}
+            date={today}
+            foundCount={found.length}
+            hintsUsed={progress.hintsUsed}
+          />
         )}
 
         {!puzzle ? (
@@ -377,7 +385,14 @@ export function Index() {
                     type="button"
                     onClick={() => {
                       if (hint) return setHint(null);
-                      setHint(hintFor(puzzle.solutions, found, hintN));
+                      const nextHint = hintFor(puzzle.solutions, found, hintN);
+                      setHint(nextHint);
+                      if (nextHint) {
+                        setProgress((current) => ({
+                          ...current,
+                          hintsUsed: current.hintsUsed + 1,
+                        }));
+                      }
                       setHintN(hintN + 1);
                     }}
                     className="rounded-full border px-4 py-2 text-sm font-semibold text-foreground"
@@ -404,12 +419,22 @@ export function Index() {
               )}
             </div>
             {hint && !revealed && (
-              <p className="text-sm text-foreground">
-                {t(language, "hintText", {
-                  length: hint.length,
-                  prefix: hint.prefix.toUpperCase(),
-                })}
-              </p>
+              <div className="flex items-center gap-2 text-sm text-foreground">
+                <p>
+                  {t(language, "hintText", {
+                    length: hint.length,
+                    prefix: hint.prefix.toUpperCase(),
+                  })}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDefinitionWord({ word: hint.word, showWord: false })}
+                  aria-label={t(language, "showHintDefinition")}
+                  className="rounded-full border px-2 py-0.5 text-xs font-bold"
+                >
+                  (?)
+                </button>
+              </div>
             )}
 
             <div className="flex w-full flex-1 items-center justify-center py-3">
@@ -517,7 +542,8 @@ export function Index() {
       {definitionWord && puzzle && (
         <DefinitionDialog
           language={language}
-          word={definitionWord}
+          word={definitionWord.word}
+          showWord={definitionWord.showWord}
           onClose={() => setDefinitionWord(null)}
         />
       )}

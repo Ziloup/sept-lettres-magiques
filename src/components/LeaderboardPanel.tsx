@@ -13,17 +13,18 @@ type LeaderboardPanelProps = {
   language: Language;
   date: string;
   foundCount: number;
+  hintsUsed: number;
 };
 
-export function LeaderboardPanel({ language, date, foundCount }: LeaderboardPanelProps) {
+export function LeaderboardPanel({ language, date, foundCount, hintsUsed }: LeaderboardPanelProps) {
   const [savedName, setSavedName] = useState(() => getPlayerName());
   const [nameInput, setNameInput] = useState(() => getPlayerName());
   const [entries, setEntries] = useState<LeaderboardEntry[]>(() => getDailyEntries(language, date));
 
   useEffect(() => {
-    if (savedName) saveDailyScore({ language, date, name: savedName, foundCount });
+    if (savedName) saveDailyScore({ language, date, name: savedName, foundCount, hintsUsed });
     setEntries(getDailyEntries(language, date));
-  }, [language, date, foundCount, savedName]);
+  }, [language, date, foundCount, hintsUsed, savedName]);
 
   const saveName = (event: React.FormEvent) => {
     event.preventDefault();
@@ -31,7 +32,7 @@ export function LeaderboardPanel({ language, date, foundCount }: LeaderboardPane
     if (!name) return;
     setPlayerName(name);
     setSavedName(name);
-    saveDailyScore({ language, date, name, foundCount });
+    saveDailyScore({ language, date, name, foundCount, hintsUsed });
     setEntries(getDailyEntries(language, date));
   };
 
@@ -72,7 +73,15 @@ export function LeaderboardPanel({ language, date, foundCount }: LeaderboardPane
                     </span>
                   )}
                 </span>
-                <span className="font-bold text-primary">{entry.foundCount}</span>
+                <span className="text-right font-bold text-primary">
+                  {entry.foundCount}
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    ·{" "}
+                    {t(language, entry.hintsUsed === 1 ? "hintOne" : "hintMany", {
+                      count: entry.hintsUsed,
+                    })}
+                  </span>
+                </span>
               </li>
             ))}
           </ol>
