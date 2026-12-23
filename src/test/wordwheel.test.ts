@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { allowedPangram, buildPuzzle, hintFor, isValid, normalize, usedTiles } from "@/lib/wordwheel";
+import {
+  allowedPangram,
+  buildPuzzle,
+  hintFor,
+  isValid,
+  normalize,
+  usedTiles,
+} from "@/lib/wordwheel";
 
 const words = ["abcdeefgh", "abcd", "bade", "cab", "xyzw", "face", "fee", "beef", "gaffe"];
 describe("wordwheel", () => {
