@@ -271,6 +271,60 @@
   }
 }
 
+@media (orientation: landscape) and (min-width: 640px) {
+  .game-root,
+  .game-root .language-screen {
+    max-width: 72rem;
+  }
+
+  .game-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.85fr);
+    grid-template-areas:
+      "words wheel"
+      "controls wheel"
+      "hint wheel"
+      "form wheel"
+      "message wheel";
+    align-items: start;
+    column-gap: 2rem;
+    row-gap: 0.75rem;
+  }
+
+  .game-words {
+    grid-area: words;
+  }
+
+  .game-controls {
+    grid-area: controls;
+  }
+
+  .game-hint {
+    grid-area: hint;
+  }
+
+  .game-form {
+    grid-area: form;
+  }
+
+  .game-message {
+    grid-area: message;
+  }
+
+  .game-wheel {
+    grid-area: wheel;
+    align-self: center;
+    justify-self: center;
+    width: 100%;
+    flex: none;
+    padding: 1.25rem;
+  }
+
+  .game-wheel-face {
+    width: min(19rem, 52dvh);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .language-screen,
   .tile-reel,

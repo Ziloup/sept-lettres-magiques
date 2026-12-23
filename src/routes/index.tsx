@@ -256,7 +256,7 @@ export function Index() {
   return (
     <div
       data-language={language}
-      className="mx-auto min-h-[100dvh] w-full max-w-2xl bg-background text-foreground"
+      className="game-root mx-auto min-h-[100dvh] w-full max-w-2xl bg-background text-foreground"
     >
       <div
         key={language}
@@ -344,8 +344,8 @@ export function Index() {
             {message || t(language, "loading")}
           </main>
         ) : (
-          <main className="flex w-full flex-1 flex-col items-center gap-3">
-            <section className="w-full rounded-2xl border bg-card p-3 sm:p-4">
+          <main className="game-layout flex w-full flex-1 flex-col items-center gap-3">
+            <section className="game-words w-full rounded-2xl border bg-card p-3 sm:p-4">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="font-semibold text-foreground">
                   {t(language, "foundCount", {
@@ -377,7 +377,7 @@ export function Index() {
               )}
             </section>
 
-            <div className="flex w-full items-center justify-between gap-2">
+            <div className="game-controls flex w-full items-center justify-between gap-2">
               {!revealed ? (
                 <>
                   <button
@@ -418,7 +418,7 @@ export function Index() {
               )}
             </div>
             {hint && !revealed && (
-              <div className="flex items-center gap-2 text-sm text-foreground">
+              <div className="game-hint flex items-center gap-2 text-sm text-foreground">
                 <p>
                   {t(language, "hintText", {
                     length: hint.length,
@@ -436,8 +436,8 @@ export function Index() {
               </div>
             )}
 
-            <div className="flex w-full flex-1 items-center justify-center py-3">
-              <div className="relative aspect-square w-[min(19rem,78vw,42dvh)] touch-manipulation select-none">
+            <div className="game-wheel flex w-full flex-1 items-center justify-center py-3">
+              <div className="game-wheel-face relative aspect-square w-[min(19rem,78vw,42dvh)] touch-manipulation select-none">
                 <ProgressRing total={puzzle.solutions.length} found={found.length} />
                 {order.map((tileIndex, index) => {
                   const tile = puzzle.outer[tileIndex];
@@ -476,7 +476,7 @@ export function Index() {
               </div>
             </div>
 
-            <form onSubmit={submit} className="flex w-full gap-2">
+            <form onSubmit={submit} className="game-form flex w-full gap-2">
               <button
                 type="button"
                 onClick={shuffle}
@@ -524,7 +524,7 @@ export function Index() {
               <p
                 role="status"
                 aria-live="assertive"
-                className={`rounded-full px-5 py-2 text-base font-bold shadow ${
+                className={`game-message rounded-full px-5 py-2 text-base font-bold shadow ${
                   bad
                     ? "bg-destructive text-destructive-foreground"
                     : "bg-primary text-primary-foreground"
@@ -533,7 +533,7 @@ export function Index() {
                 {message}
               </p>
             ) : (
-              <p className="h-10 shrink-0" />
+              <p className="game-message h-10 shrink-0" />
             )}
           </main>
         )}
