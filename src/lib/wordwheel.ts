@@ -57,12 +57,18 @@ export function allowedPangram(w: string) {
   return ["a", "i", "t", "s"].filter((c) => w.includes(c)).length <= 3;
 }
 
-/** Hint for an unfound word: its first letters and length. */
-export function hintFor(solutions: string[], found: string[], level: number) {
+export type Hint = {
+  word: string;
+  prefix: string;
+  length: number;
+};
+
+/** Hint for an unfound word: its first letters and length, plus the hidden target. */
+export function hintFor(solutions: string[], found: string[], level: number): Hint | null {
   const left = solutions.filter((w) => !found.includes(w));
   if (!left.length) return null;
   const w = left[level % left.length]!;
-  return { prefix: w.slice(0, 2), length: w.length };
+  return { word: w, prefix: w.slice(0, 2), length: w.length };
 }
 
 export const RARE = /[jkqwxyz]/;
@@ -72,18 +78,33 @@ export const isRareDay = (date: string) => date >= RARE_FROM && seedForDay(date)
 export const puzzleForDay = (words: string[], date: string) =>
   buildPuzzle(words, seedForDay(date), isRareDay(date));
 
-export function buildPuzzle(words: string[], seed: number, rare = false): Puzzle {
+export type PuzzleOptions = {
+  minSolutions?: number;
+  maxSolutions?: number;
+  allowPangram?: (word: string) => boolean;
+};
+
+export function buildPuzzle(
+  words: string[],
+  seed: number,
+  rare = false,
+  options: PuzzleOptions = {},
+): Puzzle {
   const r = rng(seed);
+  const minSolutions = options.minSolutions ?? 15;
+  const maxSolutions = options.maxSolutions ?? 60;
+  const allowPangram = options.allowPangram ?? allowedPangram;
   const pangrams = words.filter(
-    (w) => w.length === 9 && allowedPangram(w) && (!rare || RARE.test(w)),
+    (w) => w.length === 9 && allowPangram(w) && (!rare || RARE.test(w)),
   );
+  if (pangrams.length === 0) throw new Error("No pangram available");
   for (let attempt = 0; attempt < 500; attempt++) {
     const pangram = pangrams[Math.floor(r() * pangrams.length)] ?? "";
     const tiles = [...pangram];
     const ci = Math.floor(r() * tiles.length);
     const center = tiles[ci] ?? "";
     const solutions = words.filter((w) => isValid(w, center, pangram));
-    if ((solutions.length >= 15 && solutions.length <= 60) || attempt === 499) {
+    if ((solutions.length >= minSolutions && solutions.length <= maxSolutions) || attempt === 499) {
       const outer = tiles.filter((_, i) => i !== ci).sort(() => r() - 0.5);
       return { center, outer, pangram, solutions: solutions.sort((a, b) => a.localeCompare(b)) };
     }
