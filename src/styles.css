@@ -370,6 +370,22 @@
   max-height: 30dvh;
 }
 
+.game-header {
+  --header-symbol-size: clamp(2rem, 8vw, 2.5rem);
+}
+
+.game-language-button,
+.game-theme-button,
+.game-nav-button {
+  width: var(--header-symbol-size);
+  height: var(--header-symbol-size);
+  padding: 0;
+}
+
+.game-title {
+  text-wrap: balance;
+}
+
 .game-message-placeholder {
   height: 2.5rem;
 }
@@ -392,11 +408,12 @@
 
   .game-header {
     flex-shrink: 0;
+    gap: 0.25rem;
   }
 
   .game-title {
-    font-size: 1.5rem;
-    line-height: 1.2;
+    font-size: clamp(0.875rem, 4vw, 1.5rem);
+    line-height: 1.15;
   }
 
   .game-date {
@@ -408,27 +425,15 @@
   }
 
   .game-language-options {
-    padding: 0.125rem;
+    padding: 0;
   }
 
   .game-language-button {
-    padding: 0.125rem 0.375rem;
-    font-size: 1rem;
-  }
-
-  .game-theme-button {
-    width: 2.5rem;
-    height: 2.5rem;
-    padding: 0;
+    font-size: 1.25rem;
   }
 
   .game-nav {
     gap: 0.25rem;
-  }
-
-  .game-nav-button {
-    width: 2.5rem;
-    height: 2.5rem;
   }
 
   .game-layout {
@@ -497,6 +502,20 @@
 
   .game-message-placeholder {
     height: 1.5rem;
+  }
+}
+
+@media (max-width: 359px) and (orientation: portrait) {
+  .game-header {
+    --header-symbol-size: 1.75rem;
+  }
+
+  .game-title {
+    font-size: 0.875rem;
+  }
+
+  .game-date {
+    display: none;
   }
 }
 

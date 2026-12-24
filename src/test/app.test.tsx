@@ -170,10 +170,19 @@ describe("app screen", () => {
     expect(document.querySelector(".pangram-celebration")).not.toBeInTheDocument();
   });
 
-  it("keeps the header controls large and icon-only", async () => {
+  it("arranges the header with consistent icon-only controls", async () => {
     render(<Index />);
 
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    const header = document.querySelector(".game-header")!;
+    expect(header.children[0]).toHaveClass("game-language-options");
+    expect(header.children[1]).toHaveClass("game-title-block");
+    expect(header.children[2]).toHaveClass("game-header-controls");
+    const languageButtons = header.querySelectorAll(".game-language-button");
+    expect(languageButtons).toHaveLength(3);
+    for (const button of languageButtons) {
+      expect(button).toHaveClass("h-10", "w-10");
+    }
     for (const name of ["Archive", "Scores du jour", "Activer le mode sombre"]) {
       const button = screen.getByRole("button", { name });
       expect(button).toHaveClass("h-10", "w-10");

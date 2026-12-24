@@ -338,8 +338,27 @@ export function Index() {
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchCancel}
       >
-        <header className="game-header flex w-full items-start justify-between gap-2">
-          <div className="min-w-0 flex-1 text-center">
+        <header className="game-header grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2">
+          <div
+            className="game-language-options flex rounded-full border bg-card p-0"
+            aria-label={t(language, "language")}
+          >
+            {LANGUAGES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-label={LANGUAGE_CONFIG[item].label}
+                aria-pressed={language === item}
+                onClick={() => setLanguage(item)}
+                className={`game-language-button flex h-10 w-10 items-center justify-center rounded-full text-xl leading-none transition-colors ${
+                  language === item ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                }`}
+              >
+                {LANGUAGE_CONFIG[item].flag}
+              </button>
+            ))}
+          </div>
+          <div className="game-title-block min-w-0 text-center">
             <h1 className="game-title font-display text-3xl font-bold text-foreground sm:text-4xl">
               {t(language, "title")}
             </h1>
@@ -351,38 +370,17 @@ export function Index() {
               }).format(new Date())}
             </p>
           </div>
-          <div className="game-header-controls flex shrink-0 flex-col items-end gap-1">
-            <div className="flex items-center gap-1">
-              <div
-                className="game-language-options flex rounded-full border bg-card p-1"
-                aria-label={t(language, "language")}
-              >
-                {LANGUAGES.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    aria-label={LANGUAGE_CONFIG[item].label}
-                    aria-pressed={language === item}
-                    onClick={() => setLanguage(item)}
-                    className={`game-language-button rounded-full px-2 py-1 text-lg transition-colors ${
-                      language === item ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-                    }`}
-                  >
-                    {LANGUAGE_CONFIG[item].flag}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                aria-label={t(language, theme === "dark" ? "lightMode" : "darkMode")}
-                className="game-theme-button flex h-10 w-10 items-center justify-center rounded-full border bg-card p-0 text-foreground"
-              >
-                {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-              </button>
-            </div>
+          <div className="game-header-controls flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              aria-label={t(language, theme === "dark" ? "lightMode" : "darkMode")}
+              className="game-theme-button flex h-10 w-10 items-center justify-center rounded-full border bg-card p-0 text-foreground"
+            >
+              {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
             <nav
-              className="game-nav flex items-center gap-2"
+              className="game-nav flex items-center gap-1"
               aria-label={`${t(language, "archive")} / ${t(language, "dailyScores")}`}
             >
               <button
