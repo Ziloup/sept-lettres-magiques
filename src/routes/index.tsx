@@ -193,8 +193,7 @@ export function Index() {
     ? tiles.map((_, index) => picks.includes(index))
     : usedTiles(normalizedInput, tiles);
   const shown = puzzle ? (revealed ? puzzle.solutions : found) : [];
-  const recent = shown.slice(0, 8);
-  const rest = shown.slice(8);
+  const hasMore = shown.length > 8;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -372,30 +371,39 @@ export function Index() {
         {panel && puzzle && (
           <div
             className="panel-overlay"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t(language, panel === "archive" ? "archiveTitle" : "dailyScores")}
+            role="presentation"
+            data-no-swipe
+            onClick={() => setPanel(null)}
           >
-            <div className="panel-close-row">
-              <button
-                type="button"
-                onClick={() => setPanel(null)}
-                aria-label={t(language, "close")}
-                className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground"
-              >
-                <X className="h-5 w-5" />
-              </button>
+            <div
+              className="panel-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t(language, panel === "archive" ? "archiveTitle" : "dailyScores")}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="panel-close-row">
+                <button
+                  type="button"
+                  onClick={() => setPanel(null)}
+                  aria-label={t(language, "close")}
+                  autoFocus
+                  className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              {panel === "archive" ? (
+                <ArchivePanel language={language} words={words} today={today} />
+              ) : (
+                <LeaderboardPanel
+                  language={language}
+                  date={today}
+                  foundCount={found.length}
+                  hintsUsed={progress.hintsUsed}
+                />
+              )}
             </div>
-            {panel === "archive" ? (
-              <ArchivePanel language={language} words={words} today={today} />
-            ) : (
-              <LeaderboardPanel
-                language={language}
-                date={today}
-                foundCount={found.length}
-                hintsUsed={progress.hintsUsed}
-              />
-            )}
           </div>
         )}
 
@@ -413,28 +421,33 @@ export function Index() {
                     total: puzzle.solutions.length,
                   })}
                 </span>
-                {rest.length > 0 && (
+                {hasMore && (
                   <button
                     type="button"
                     onClick={() => setShowAll(!showAll)}
+                    aria-expanded={showAll}
+                    aria-controls="found-words-list"
                     className="text-sm text-primary underline"
                   >
-                    {showAll ? t(language, "hide") : t(language, "showAll", { count: rest.length })}
+                    {showAll
+                      ? t(language, "hide")
+                      : t(language, "showAll", { count: shown.length - 8 })}
                   </button>
                 )}
               </div>
-              <div className="found-words-list flex max-h-[4.75rem] flex-wrap gap-2 overflow-y-auto">
-                {recent.length ? (
-                  recent.map(renderWord)
+              <div
+                id="found-words-list"
+                data-no-swipe
+                className={`found-words-list flex flex-wrap gap-2 overflow-y-auto ${
+                  showAll ? "found-words-list-expanded" : ""
+                }`}
+              >
+                {shown.length ? (
+                  shown.map(renderWord)
                 ) : (
                   <span className="text-sm text-muted-foreground">{t(language, "noWords")}</span>
                 )}
               </div>
-              {showAll && (
-                <div className="found-words-rest mt-2 flex max-h-[30dvh] flex-wrap gap-2 overflow-y-auto border-t pt-2">
-                  {rest.map(renderWord)}
-                </div>
-              )}
             </section>
 
             <div className="game-controls flex w-full items-center justify-between gap-2">

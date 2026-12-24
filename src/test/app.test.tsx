@@ -3,6 +3,9 @@ import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Index } from "@/routes/index";
+import { dateKey } from "@/lib/dates";
+import { puzzleForLanguage } from "@/lib/puzzles";
+import { progressKey } from "@/lib/progress";
 
 const dictionaries: Record<string, string> = {
   "/mots.txt": readFileSync(resolve(process.cwd(), "public/mots.txt"), "utf8"),
@@ -82,6 +85,56 @@ describe("app screen", () => {
 
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
     expect(document.querySelector(".found-words-list")).toHaveClass("overflow-y-auto");
+  });
+
+  it("scrolls every found word in one list and expands that list", async () => {
+    const today = dateKey();
+    const puzzle = puzzleForLanguage(dictionaries["/mots.txt"]!.split("\n"), today, "fr");
+    const found = puzzle.solutions.slice(0, 12);
+    localStorage.setItem(
+      progressKey("fr", today, puzzle),
+      JSON.stringify({ found, revealed: false, hintsUsed: 0 }),
+    );
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    const list = document.querySelector(".found-words-list")!;
+    expect(list.querySelectorAll("button")).toHaveLength(12);
+    expect(list).toHaveAttribute("data-no-swipe");
+    expect(list).not.toHaveClass("found-words-list-expanded");
+
+    fireEvent.touchStart(list, { touches: [{ clientX: 200, clientY: 100 }] });
+    fireEvent.touchEnd(list, { changedTouches: [{ clientX: 100, clientY: 105 }] });
+    expect(document.documentElement.dataset["language"]).toBe("fr");
+
+    fireEvent.click(screen.getByRole("button", { name: /Voir tout/ }));
+    expect(list).toHaveClass("found-words-list-expanded");
+    expect(screen.getByRole("button", { name: "Masquer" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Masquer" }));
+    expect(list).not.toHaveClass("found-words-list-expanded");
+  });
+
+  it("closes panels from the backdrop but not from inside", async () => {
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const archiveDialog = await screen.findByRole("dialog", { name: "Les 10 derniers jours" });
+    fireEvent.click(archiveDialog);
+    expect(archiveDialog).toBeInTheDocument();
+    fireEvent.click(document.querySelector(".panel-overlay")!);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Scores du jour" }));
+    const scoresDialog = await screen.findByRole("dialog", { name: "Scores du jour" });
+    fireEvent.click(scoresDialog);
+    expect(scoresDialog).toBeInTheDocument();
+    fireEvent.click(document.querySelector(".panel-overlay")!);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("keeps the header controls large and icon-only", async () => {
