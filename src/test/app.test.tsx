@@ -42,7 +42,9 @@ describe("app screen", () => {
     expect(hintDefinitionButton).toHaveTextContent("?");
     expect(hintDefinitionButton).toHaveClass("rounded-full");
 
-    fireEvent.click(screen.getByRole("button", { name: "Scores du jour" }));
+    const scoresButton = screen.getByRole("button", { name: "Scores du jour" });
+    expect(scoresButton).not.toHaveTextContent("Scores du jour");
+    fireEvent.click(scoresButton);
     fireEvent.change(screen.getByRole("textbox", { name: "Votre nom" }), {
       target: { value: "Ada" },
     });
@@ -60,8 +62,12 @@ describe("app screen", () => {
     expect(await screen.findByText(/words found/)).toBeInTheDocument();
     expect(document.documentElement.dataset["language"]).toBe("en");
 
-    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const archiveButton = screen.getByRole("button", { name: "Archive" });
+    expect(archiveButton).not.toHaveTextContent("Archive");
+    fireEvent.click(archiveButton);
     expect(await screen.findByText("The last 10 days")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Deutsch" }));
     expect(await screen.findByText(/Wörter gefunden/)).toBeInTheDocument();
