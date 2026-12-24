@@ -4,6 +4,7 @@ import type { Language } from "@/lib/languages";
 import {
   LEADERBOARD_CACHE_TTL_MS,
   fetchDailyEntries,
+  getCachedDailyEntries,
   getDailyEntries,
   getPlayerName,
   postDailyScore,
@@ -22,7 +23,9 @@ type LeaderboardPanelProps = {
 export function LeaderboardPanel({ language, date, foundCount, hintsUsed }: LeaderboardPanelProps) {
   const [savedName, setSavedName] = useState(() => getPlayerName());
   const [nameInput, setNameInput] = useState(() => getPlayerName());
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [entries, setEntries] = useState<LeaderboardEntry[]>(() =>
+    getCachedDailyEntries(language, date),
+  );
   const [usingFallback, setUsingFallback] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const requestRef = useRef(0);
@@ -39,21 +42,45 @@ export function LeaderboardPanel({ language, date, foundCount, hintsUsed }: Lead
   const syncScores = useCallback(
     async ({ force = false, post = false }: { force?: boolean; post?: boolean } = {}) => {
       const request = ++requestRef.current;
-      try {
-        if (post && savedName) {
-          await postDailyScore({ language, date, name: savedName, foundCount, hintsUsed });
-        }
-        const sharedEntries = await fetchDailyEntries(language, date, { force });
-        if (!mountedRef.current || request !== requestRef.current) return;
+      const isCurrent = () => mountedRef.current && request === requestRef.current;
+      const showShared = (sharedEntries: LeaderboardEntry[]) => {
+        if (!isCurrent()) return;
         setEntries(sharedEntries);
         setUsingFallback(false);
-      } catch {
-        if (!mountedRef.current || request !== requestRef.current) return;
+      };
+      const showFallback = () => {
+        if (!isCurrent()) return;
         if (savedName) {
           saveLocalScore({ language, date, name: savedName, foundCount, hintsUsed });
         }
         setEntries(getDailyEntries(language, date));
         setUsingFallback(true);
+      };
+
+      showShared(getCachedDailyEntries(language, date));
+      const postRequest =
+        post && savedName
+          ? postDailyScore({ language, date, name: savedName, foundCount, hintsUsed }).then(
+              () => true,
+              () => false,
+            )
+          : null;
+
+      try {
+        showShared(await fetchDailyEntries(language, date, { force }));
+      } catch {
+        showFallback();
+      }
+
+      if (!postRequest) return;
+      if (!(await postRequest)) {
+        showFallback();
+        return;
+      }
+      try {
+        showShared(await fetchDailyEntries(language, date));
+      } catch {
+        showFallback();
       }
     },
     [language, date, foundCount, hintsUsed, savedName],
