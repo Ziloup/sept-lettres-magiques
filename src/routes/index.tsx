@@ -34,6 +34,8 @@ const INITIAL_ORDER = [0, 1, 2, 3, 4, 5, 6, 7];
 const EMPTY_PROGRESS: Progress = { found: [], revealed: false, hintsUsed: 0 };
 const SWIPE_IGNORE_SELECTOR =
   "button, input, textarea, select, a, section, form, [role='button'], [role='dialog'], [data-no-swipe]";
+const PANGRAM_LETTER_STAGGER_MS = 70;
+const PANGRAM_CELEBRATION_MS = 1000;
 
 function shuffled(order: number[]) {
   const next = [...order];
@@ -52,6 +54,31 @@ function wheelPosition(index: number) {
     left: `${50 + 36 * Math.cos(angle)}%`,
     top: `${50 + 36 * Math.sin(angle)}%`,
   };
+}
+
+function PangramWord({ word }: { word: string }) {
+  const letters = Array.from(word);
+
+  return (
+    <>
+      {letters.map((letter, index) => (
+        <span
+          key={index}
+          className="pangram-letter"
+          style={{ animationDelay: `${index * PANGRAM_LETTER_STAGGER_MS}ms` }}
+        >
+          {letter}
+        </span>
+      ))}
+      <span
+        className="pangram-star"
+        aria-hidden="true"
+        style={{ animationDelay: `${letters.length * PANGRAM_LETTER_STAGGER_MS}ms` }}
+      >
+        ★
+      </span>
+    </>
+  );
 }
 
 function ProgressRing({ total, found }: { total: number; found: number }) {
@@ -174,6 +201,12 @@ export function Index() {
     if (puzzle) writeProgress(language, today, puzzle, progress);
   }, [language, today, puzzle, progress]);
 
+  useEffect(() => {
+    if (!pangramCelebration) return;
+    const timer = window.setTimeout(() => setPangramCelebration(false), PANGRAM_CELEBRATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [pangramCelebration]);
+
   useEffect(
     () => () => {
       if (shuffleTimer.current) window.clearTimeout(shuffleTimer.current);
@@ -250,7 +283,7 @@ export function Index() {
           isPangram && pangramCelebration ? "pangram-celebration" : ""
         }`}
       >
-        {word}
+        {isPangram && pangramCelebration ? <PangramWord word={word} /> : word}
       </button>
     );
   };
