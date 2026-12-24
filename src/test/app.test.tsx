@@ -70,4 +70,32 @@ describe("app screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dunkelmodus aktivieren" }));
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
+
+  it("makes the found words list scrollable", async () => {
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    expect(document.querySelector(".found-words-list")).toHaveClass("overflow-y-auto");
+  });
+
+  it("changes languages with horizontal swipes and ignores vertical scrolls", async () => {
+    render(<Index />);
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+
+    const initialScreen = document.querySelector(".language-screen")!;
+    fireEvent.touchStart(initialScreen, { touches: [{ clientX: 200, clientY: 100 }] });
+    fireEvent.touchEnd(initialScreen, { changedTouches: [{ clientX: 210, clientY: 250 }] });
+    expect(document.documentElement.dataset["language"]).toBe("fr");
+
+    fireEvent.touchStart(initialScreen, { touches: [{ clientX: 220, clientY: 200 }] });
+    fireEvent.touchEnd(initialScreen, { changedTouches: [{ clientX: 100, clientY: 205 }] });
+    expect(await screen.findByText(/words found/)).toBeInTheDocument();
+    expect(document.documentElement.dataset["language"]).toBe("en");
+
+    const englishScreen = document.querySelector(".language-screen")!;
+    fireEvent.touchStart(englishScreen, { touches: [{ clientX: 100, clientY: 200 }] });
+    fireEvent.touchEnd(englishScreen, { changedTouches: [{ clientX: 220, clientY: 205 }] });
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    expect(document.documentElement.dataset["language"]).toBe("fr");
+  });
 });
