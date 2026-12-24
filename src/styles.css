@@ -277,7 +277,190 @@
   }
 }
 
-@media (orientation: landscape) and (min-width: 640px) {
+.panel-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow-y: auto;
+  background: var(--background);
+  padding: 1rem;
+  touch-action: pan-y;
+}
+
+.panel-close-row {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  background: var(--background);
+}
+
+.panel-overlay > section {
+  max-width: 42rem;
+  margin: 0 auto;
+}
+
+.game-message-placeholder {
+  height: 2.5rem;
+}
+
+@media (max-width: 639px), (orientation: landscape) {
+  .game-root,
+  .game-root .language-screen {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .game-root {
+    overflow: hidden;
+  }
+
+  .language-screen {
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .game-header {
+    flex-shrink: 0;
+  }
+
+  .game-title {
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+
+  .game-date {
+    font-size: 0.75rem;
+  }
+
+  .game-header-controls {
+    gap: 0.25rem;
+  }
+
+  .game-language-options {
+    padding: 0.125rem;
+  }
+
+  .game-language-button {
+    padding: 0.125rem 0.375rem;
+    font-size: 1rem;
+  }
+
+  .game-theme-button {
+    padding: 0.375rem;
+  }
+
+  .game-nav {
+    gap: 0.25rem;
+  }
+
+  .game-nav-button {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .game-layout {
+    gap: 0.5rem;
+    min-height: 0;
+  }
+
+  .game-words {
+    min-height: 0;
+    padding: 0.5rem;
+    overflow-y: auto;
+  }
+
+  .game-controls,
+  .game-hint,
+  .game-form,
+  .game-message {
+    flex-shrink: 0;
+  }
+
+  .game-words-header {
+    margin-bottom: 0.25rem;
+  }
+
+  .found-words-list {
+    max-height: 8dvh;
+    gap: 0.375rem;
+  }
+
+  .found-words-rest {
+    max-height: 20dvh;
+  }
+
+  .game-controls button {
+    padding: 0.25rem 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .game-hint {
+    font-size: 0.75rem;
+  }
+
+  .game-wheel {
+    min-height: 0;
+    padding: 0.25rem;
+  }
+
+  .game-form {
+    gap: 0.375rem;
+  }
+
+  .game-form input {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .game-form button {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .game-message {
+    padding: 0.25rem 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .game-message-placeholder {
+    height: 1.5rem;
+  }
+}
+
+@media (max-width: 639px) and (orientation: portrait) {
+  .game-wheel-face {
+    width: min(19rem, 78vw, 30dvh);
+  }
+}
+
+@media (max-width: 639px) and (orientation: portrait) and (max-height: 540px) {
+  .game-date {
+    display: none;
+  }
+
+  .game-wheel-face {
+    width: min(19rem, 78vw, 26dvh);
+  }
+
+  .found-words-list {
+    max-height: 6dvh;
+  }
+}
+
+@media (max-width: 639px) and (orientation: portrait) and (max-height: 420px) {
+  .game-root {
+    overflow-y: auto;
+  }
+
+  .language-screen {
+    height: auto;
+    min-height: 100dvh;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 480px) {
   .game-root,
   .game-root .language-screen {
     max-width: 72rem;
@@ -292,9 +475,10 @@
       "hint wheel"
       "form wheel"
       "message wheel";
+    grid-template-rows: minmax(0, 1fr) auto auto auto auto;
     align-items: start;
-    column-gap: 2rem;
-    row-gap: 0.75rem;
+    column-gap: 1rem;
+    row-gap: 0.5rem;
   }
 
   .game-words {
@@ -323,11 +507,22 @@
     justify-self: center;
     width: 100%;
     flex: none;
-    padding: 1.25rem;
+    padding: 0.5rem;
   }
 
   .game-wheel-face {
-    width: min(19rem, 52dvh);
+    width: min(19rem, 48dvh);
+  }
+}
+
+@media (orientation: landscape) and (max-width: 479px) {
+  .game-root {
+    overflow-y: auto;
+  }
+
+  .language-screen {
+    height: auto;
+    min-height: 100dvh;
   }
 }
 

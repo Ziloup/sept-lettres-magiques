@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Archive, Moon, Shuffle, Sun, Users } from "lucide-react";
+import { Archive, Moon, Shuffle, Sun, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArchivePanel } from "@/components/ArchivePanel";
 import { DefinitionDialog } from "@/components/DefinitionDialog";
@@ -298,12 +298,12 @@ export function Index() {
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchCancel}
       >
-        <header className="flex w-full flex-wrap items-start justify-between gap-3">
+        <header className="game-header flex w-full items-start justify-between gap-2">
           <div className="min-w-0 flex-1 text-center">
-            <h1 className="font-display text-3xl font-bold text-foreground sm:text-4xl">
+            <h1 className="game-title font-display text-3xl font-bold text-foreground sm:text-4xl">
               {t(language, "title")}
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="game-date text-sm text-muted-foreground">
               {new Intl.DateTimeFormat(LANGUAGE_CONFIG[language].locale, {
                 weekday: "long",
                 day: "numeric",
@@ -311,68 +311,92 @@ export function Index() {
               }).format(new Date())}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <div
-              className="flex rounded-full border bg-card p-1"
-              aria-label={t(language, "language")}
-            >
-              {LANGUAGES.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  aria-label={LANGUAGE_CONFIG[item].label}
-                  aria-pressed={language === item}
-                  onClick={() => setLanguage(item)}
-                  className={`rounded-full px-2 py-1 text-lg transition-colors ${
-                    language === item ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-                  }`}
-                >
-                  {LANGUAGE_CONFIG[item].flag}
-                </button>
-              ))}
+          <div className="game-header-controls flex shrink-0 flex-col items-end gap-1">
+            <div className="flex items-center gap-1">
+              <div
+                className="game-language-options flex rounded-full border bg-card p-1"
+                aria-label={t(language, "language")}
+              >
+                {LANGUAGES.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-label={LANGUAGE_CONFIG[item].label}
+                    aria-pressed={language === item}
+                    onClick={() => setLanguage(item)}
+                    className={`game-language-button rounded-full px-2 py-1 text-lg transition-colors ${
+                      language === item ? "bg-primary text-primary-foreground" : "hover:bg-muted"
+                    }`}
+                  >
+                    {LANGUAGE_CONFIG[item].flag}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                aria-label={t(language, theme === "dark" ? "lightMode" : "darkMode")}
+                className="game-theme-button rounded-full border bg-card p-2 text-foreground"
+              >
+                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              aria-label={t(language, theme === "dark" ? "lightMode" : "darkMode")}
-              className="rounded-full border bg-card p-2 text-foreground"
+            <nav
+              className="game-nav flex items-center gap-2"
+              aria-label={`${t(language, "archive")} / ${t(language, "dailyScores")}`}
             >
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
+              <button
+                type="button"
+                onClick={() => setPanel(panel === "archive" ? null : "archive")}
+                aria-pressed={panel === "archive"}
+                aria-label={t(language, "archive")}
+                title={t(language, "archive")}
+                className="game-nav-button flex h-8 w-8 items-center justify-center rounded-full border bg-card"
+              >
+                <Archive className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPanel(panel === "scores" ? null : "scores")}
+                aria-pressed={panel === "scores"}
+                aria-label={t(language, "dailyScores")}
+                title={t(language, "dailyScores")}
+                className="game-nav-button flex h-8 w-8 items-center justify-center rounded-full border bg-card"
+              >
+                <Users className="h-4 w-4" />
+              </button>
+            </nav>
           </div>
         </header>
 
-        <nav className="flex flex-wrap justify-center gap-2" aria-label={t(language, "archive")}>
-          <button
-            type="button"
-            onClick={() => setPanel(panel === "archive" ? null : "archive")}
-            aria-pressed={panel === "archive"}
-            className="flex items-center gap-2 rounded-full border bg-card px-3 py-2 text-sm"
+        {panel && puzzle && (
+          <div
+            className="panel-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t(language, panel === "archive" ? "archiveTitle" : "dailyScores")}
           >
-            <Archive className="h-4 w-4" />
-            {t(language, "archive")}
-          </button>
-          <button
-            type="button"
-            onClick={() => setPanel(panel === "scores" ? null : "scores")}
-            aria-pressed={panel === "scores"}
-            className="flex items-center gap-2 rounded-full border bg-card px-3 py-2 text-sm"
-          >
-            <Users className="h-4 w-4" />
-            {t(language, "dailyScores")}
-          </button>
-        </nav>
-
-        {panel === "archive" && puzzle && (
-          <ArchivePanel language={language} words={words} today={today} />
-        )}
-        {panel === "scores" && puzzle && (
-          <LeaderboardPanel
-            language={language}
-            date={today}
-            foundCount={found.length}
-            hintsUsed={progress.hintsUsed}
-          />
+            <div className="panel-close-row">
+              <button
+                type="button"
+                onClick={() => setPanel(null)}
+                aria-label={t(language, "close")}
+                className="flex h-9 w-9 items-center justify-center rounded-full border bg-card text-foreground"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {panel === "archive" ? (
+              <ArchivePanel language={language} words={words} today={today} />
+            ) : (
+              <LeaderboardPanel
+                language={language}
+                date={today}
+                foundCount={found.length}
+                hintsUsed={progress.hintsUsed}
+              />
+            )}
+          </div>
         )}
 
         {!puzzle ? (
@@ -382,7 +406,7 @@ export function Index() {
         ) : (
           <main className="game-layout flex w-full flex-1 flex-col items-center gap-3">
             <section className="game-words w-full rounded-2xl border bg-card p-3 sm:p-4">
-              <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="game-words-header mb-2 flex items-center justify-between gap-2">
                 <span className="font-semibold text-foreground">
                   {t(language, "foundCount", {
                     found: found.length,
@@ -407,7 +431,7 @@ export function Index() {
                 )}
               </div>
               {showAll && (
-                <div className="mt-2 flex max-h-[30dvh] flex-wrap gap-2 overflow-y-auto border-t pt-2">
+                <div className="found-words-rest mt-2 flex max-h-[30dvh] flex-wrap gap-2 overflow-y-auto border-t pt-2">
                   {rest.map(renderWord)}
                 </div>
               )}
@@ -569,7 +593,7 @@ export function Index() {
                 {message}
               </p>
             ) : (
-              <p className="game-message h-10 shrink-0" />
+              <p className="game-message game-message-placeholder h-10 shrink-0" />
             )}
           </main>
         )}
