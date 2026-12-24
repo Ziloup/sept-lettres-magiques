@@ -326,7 +326,7 @@
   }
 
   .game-title {
-    font-size: 1.25rem;
+    font-size: 1.5rem;
     line-height: 1.2;
   }
 
@@ -348,7 +348,9 @@
   }
 
   .game-theme-button {
-    padding: 0.375rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
   }
 
   .game-nav {
@@ -356,8 +358,8 @@
   }
 
   .game-nav-button {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2.5rem;
+    height: 2.5rem;
   }
 
   .game-layout {

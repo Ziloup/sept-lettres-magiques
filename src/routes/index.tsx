@@ -336,9 +336,9 @@ export function Index() {
                 type="button"
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 aria-label={t(language, theme === "dark" ? "lightMode" : "darkMode")}
-                className="game-theme-button rounded-full border bg-card p-2 text-foreground"
+                className="game-theme-button flex h-10 w-10 items-center justify-center rounded-full border bg-card p-0 text-foreground"
               >
-                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
               </button>
             </div>
             <nav
@@ -351,9 +351,9 @@ export function Index() {
                 aria-pressed={panel === "archive"}
                 aria-label={t(language, "archive")}
                 title={t(language, "archive")}
-                className="game-nav-button flex h-8 w-8 items-center justify-center rounded-full border bg-card"
+                className="game-nav-button flex h-10 w-10 items-center justify-center rounded-full border bg-card"
               >
-                <Archive className="h-4 w-4" />
+                <Archive className="h-5 w-5" />
               </button>
               <button
                 type="button"
@@ -361,9 +361,9 @@ export function Index() {
                 aria-pressed={panel === "scores"}
                 aria-label={t(language, "dailyScores")}
                 title={t(language, "dailyScores")}
-                className="game-nav-button flex h-8 w-8 items-center justify-center rounded-full border bg-card"
+                className="game-nav-button flex h-10 w-10 items-center justify-center rounded-full border bg-card"
               >
-                <Users className="h-4 w-4" />
+                <Users className="h-5 w-5" />
               </button>
             </nav>
           </div>

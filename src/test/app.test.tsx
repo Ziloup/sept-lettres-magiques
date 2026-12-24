@@ -84,6 +84,18 @@ describe("app screen", () => {
     expect(document.querySelector(".found-words-list")).toHaveClass("overflow-y-auto");
   });
 
+  it("keeps the header controls large and icon-only", async () => {
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    for (const name of ["Archive", "Scores du jour", "Activer le mode sombre"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveClass("h-10", "w-10");
+      expect(button.querySelector("svg")).toHaveClass("h-5", "w-5");
+      expect(button).not.toHaveTextContent(name);
+    }
+  });
+
   it("changes languages with horizontal swipes and ignores vertical scrolls", async () => {
     render(<Index />);
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
