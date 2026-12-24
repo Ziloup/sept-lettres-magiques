@@ -105,6 +105,19 @@ export function getDailyEntries(language: Language, date: string) {
     .sort(compareEntries);
 }
 
+export function getCachedDailyEntries(language: Language, date: string) {
+  const cached = sharedCache.get(sharedCacheKey(language, date));
+  const localEntries = getDailyEntries(language, date);
+  if (!cached) return localEntries;
+
+  const entries = new Map<string, LeaderboardEntry>();
+  for (const entry of cached.entries) entries.set(entry.playerId, entry);
+  for (const entry of localEntries) {
+    if (!entries.has(entry.playerId)) entries.set(entry.playerId, entry);
+  }
+  return Array.from(entries.values()).sort(compareEntries);
+}
+
 export function saveDailyScore(input: {
   language: Language;
   date: string;
