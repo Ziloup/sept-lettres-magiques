@@ -215,6 +215,12 @@
 
 .language-screen {
   animation: language-swipe 320ms ease-out both;
+  touch-action: pan-y;
+}
+
+.language-screen section,
+.language-screen form {
+  touch-action: auto;
 }
 
 .tile-reel {

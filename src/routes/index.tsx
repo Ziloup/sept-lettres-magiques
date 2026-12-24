@@ -32,6 +32,8 @@ export const Route = createFileRoute("/")({
 
 const INITIAL_ORDER = [0, 1, 2, 3, 4, 5, 6, 7];
 const EMPTY_PROGRESS: Progress = { found: [], revealed: false, hintsUsed: 0 };
+const SWIPE_IGNORE_SELECTOR =
+  "button, input, textarea, select, a, section, form, [role='button'], [role='dialog'], [data-no-swipe]";
 
 function shuffled(order: number[]) {
   const next = [...order];
@@ -108,6 +110,7 @@ export function Index() {
     showWord: boolean;
   } | null>(null);
   const shuffleTimer = useRef<number | undefined>(undefined);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("roue:theme");
@@ -253,6 +256,36 @@ export function Index() {
     );
   };
 
+  const onTouchStart = (event: React.TouchEvent) => {
+    const target = event.target as HTMLElement | null;
+    const touch = event.touches[0];
+    if (event.touches.length !== 1 || !touch || target?.closest(SWIPE_IGNORE_SELECTOR)) {
+      swipeStart.current = null;
+      return;
+    }
+    swipeStart.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const onTouchEnd = (event: React.TouchEvent) => {
+    const start = swipeStart.current;
+    const touch = event.changedTouches[0];
+    swipeStart.current = null;
+    if (!start || !touch) return;
+
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (Math.abs(deltaX) < 50 || Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) return;
+
+    const currentIndex = LANGUAGES.indexOf(language);
+    const direction = deltaX < 0 ? 1 : -1;
+    const nextIndex = (currentIndex + direction + LANGUAGES.length) % LANGUAGES.length;
+    setLanguage(LANGUAGES[nextIndex]!);
+  };
+
+  const onTouchCancel = () => {
+    swipeStart.current = null;
+  };
+
   return (
     <div
       data-language={language}
@@ -261,6 +294,9 @@ export function Index() {
       <div
         key={language}
         className="language-screen mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col items-center gap-3 px-4 py-5"
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}
       >
         <header className="flex w-full flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 text-center">
@@ -363,7 +399,7 @@ export function Index() {
                   </button>
                 )}
               </div>
-              <div className="flex max-h-[4.75rem] flex-wrap gap-2 overflow-hidden">
+              <div className="found-words-list flex max-h-[4.75rem] flex-wrap gap-2 overflow-y-auto">
                 {recent.length ? (
                   recent.map(renderWord)
                 ) : (
