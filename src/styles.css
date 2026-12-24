@@ -234,7 +234,20 @@
 }
 
 .pangram-celebration {
-  animation: pangram-glow 1.8s ease-in-out infinite;
+  animation: pangram-glow 1s ease-out both;
+}
+
+.pangram-letter {
+  display: inline-block;
+  animation: pangram-letter-highlight 70ms ease both;
+}
+
+.pangram-star {
+  display: inline-block;
+  margin-left: 0.25rem;
+  color: var(--accent);
+  opacity: 0;
+  animation: pangram-star-flash 350ms ease-in-out both;
 }
 
 @keyframes language-swipe {
@@ -274,6 +287,37 @@
     box-shadow:
       0 0 0 3px var(--accent),
       0 0 24px var(--accent);
+  }
+}
+
+@keyframes pangram-letter-highlight {
+  from {
+    color: inherit;
+    text-shadow: none;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    color: var(--accent);
+    text-shadow: 0 0 8px var(--accent);
+    transform: translateY(-2px) scale(1.15);
+  }
+}
+
+@keyframes pangram-star-flash {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+  25%,
+  65% {
+    opacity: 1;
+    transform: scale(1.25) rotate(10deg);
+  }
+  45%,
+  85% {
+    opacity: 0.25;
+    transform: scale(0.8) rotate(-5deg);
   }
 }
 
@@ -556,7 +600,17 @@
 @media (prefers-reduced-motion: reduce) {
   .language-screen,
   .tile-reel,
-  .pangram-celebration {
+  .pangram-celebration,
+  .pangram-letter,
+  .pangram-star {
     animation: none !important;
+  }
+
+  .pangram-letter {
+    color: var(--accent);
+  }
+
+  .pangram-star {
+    opacity: 1;
   }
 }

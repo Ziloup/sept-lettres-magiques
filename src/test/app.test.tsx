@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Index } from "@/routes/index";
 import { dateKey } from "@/lib/dates";
@@ -31,10 +31,11 @@ describe("app screen", () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it("counts a hint in the daily score panel", async () => {
+  it("records a hint without showing its count in the daily score panel", async () => {
     render(<Index />);
 
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
@@ -53,7 +54,8 @@ describe("app screen", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
 
-    expect(await screen.findByText(/1 indice/)).toBeInTheDocument();
+    expect(await screen.findByText("Ada")).toBeInTheDocument();
+    expect(screen.queryByText(/1 indice/)).not.toBeInTheDocument();
   });
 
   it("switches languages and opens the archive", async () => {
@@ -135,6 +137,33 @@ describe("app screen", () => {
     expect(scoresDialog).toBeInTheDocument();
     fireEvent.click(document.querySelector(".panel-overlay")!);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("animates super-word letters before the star and clears after one second", async () => {
+    const today = dateKey();
+    const puzzle = puzzleForLanguage(dictionaries["/mots.txt"]!.split("\n"), today, "fr");
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByRole("textbox", { name: "Mot" }), {
+      target: { value: puzzle.pangram },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+
+    const celebration = document.querySelector(".pangram-celebration")!;
+    const letters = celebration.querySelectorAll(".pangram-letter");
+    expect(letters).toHaveLength(Array.from(puzzle.pangram).length);
+    expect(letters[0]).toHaveStyle("animation-delay: 0ms");
+    expect(letters[1]).toHaveStyle("animation-delay: 70ms");
+    const star = celebration.querySelector(".pangram-star")!;
+    expect(star).toHaveTextContent("★");
+    expect(star).toHaveStyle(`animation-delay: ${Array.from(puzzle.pangram).length * 70}ms`);
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(document.querySelector(".pangram-celebration")).not.toBeInTheDocument();
   });
 
   it("keeps the header controls large and icon-only", async () => {
