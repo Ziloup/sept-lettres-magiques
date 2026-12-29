@@ -22,4 +22,31 @@ describe("definition parsing", () => {
       "zum Wohnen dienendes und genutztes Gebäude",
     ]);
   });
+
+  it("skips non-definition sections in French", () => {
+    const extract = `== Français ==\n=== Étymologie ===\nDu latin.\n=== Prononciation ===\n[maɛ̃]\n=== Nom commun ===\nUn bâtiment destiné à servir d'habitation.\n=== Synonymes ===\nDemeure, logement.`;
+    const result = parseDefinitions(extract, "fr");
+    expect(result).toContain("Un bâtiment destiné à servir d'habitation.");
+    expect(result.some((d) => d.includes("Du latin"))).toBe(false);
+    expect(result.some((d) => d.includes("[maɛ̃]"))).toBe(false);
+    expect(result.some((d) => d.includes("Demeure"))).toBe(false);
+  });
+
+  it("handles short definitions (>= 20 chars)", () => {
+    const extract = `== Français ==\n=== Nom commun ===\nPetit arbre fruitier.\nUn autre sens assez long pour être valide.`;
+    const result = parseDefinitions(extract, "fr");
+    expect(result).toContain("Petit arbre fruitier.");
+    expect(result).toContain("Un autre sens assez long pour être valide.");
+  });
+
+  it("filters out etymology and pronunciation lines", () => {
+    const extract = `== Français ==\n=== Étymologie ===\nDu latin casa.\n=== Prononciation ===\n[mɛzɔ̃]\n=== Nom commun ===\nHabitation humaine.`;
+    const result = parseDefinitions(extract, "fr");
+    expect(result).toEqual(["Habitation humaine."]);
+  });
+
+  it("returns empty array when no definitions found", () => {
+    const extract = `== Français ==\n=== Étymologie ===\nDu latin.\n=== Prononciation ===\n[test]\n`;
+    expect(parseDefinitions(extract, "fr")).toEqual([]);
+  });
 });

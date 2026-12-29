@@ -43,6 +43,9 @@ export function DefinitionDialog({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
+  const hasDefinitions = result && result.definitions.length > 0;
+  const showCnrtlFallback = language === "fr" && result && !hasDefinitions && result.cnrtlUrl;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
@@ -76,13 +79,26 @@ export function DefinitionDialog({
         <div className="mt-4 text-sm leading-6 text-foreground">
           {!result && !error && <p>{t(language, "definitionLoading")}</p>}
           {error && <p>{t(language, "definitionError")}</p>}
-          {result && result.definitions.length === 0 && <p>{t(language, "noDefinition")}</p>}
-          {result && result.definitions.length > 0 && (
+          {result && !hasDefinitions && !showCnrtlFallback && <p>{t(language, "noDefinition")}</p>}
+          {hasDefinitions && (
             <ol className="list-decimal space-y-2 pl-5">
               {result.definitions.map((definition) => (
                 <li key={definition}>{definition}</li>
               ))}
             </ol>
+          )}
+          {showCnrtlFallback && (
+            <div className="rounded-lg border border-dashed p-4 text-center">
+              <p className="text-muted-foreground">{t(language, "noDefinition")}</p>
+              <a
+                href={result.cnrtlUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-block text-sm text-primary underline"
+              >
+                {t(language, "viewOnCnrtl")}
+              </a>
+            </div>
           )}
         </div>
         {result && (
