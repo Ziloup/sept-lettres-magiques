@@ -126,6 +126,7 @@ export function Index() {
   const [showAll, setShowAll] = useState(false);
   const [hint, setHint] = useState<Hint | null>(null);
   const [hintN, setHintN] = useState(0);
+  const [hintLetterCount, setHintLetterCount] = useState(0);
   const [bad, setBad] = useState(false);
   const [order, setOrder] = useState(INITIAL_ORDER);
   const [shuffleKey, setShuffleKey] = useState(0);
@@ -173,6 +174,7 @@ export function Index() {
     setShowAll(false);
     setHint(null);
     setHintN(0);
+    setHintLetterCount(0);
     setBad(false);
     setOrder(INITIAL_ORDER);
     setIsShuffling(false);
@@ -235,6 +237,12 @@ export function Index() {
       .sort((a, b) => a.localeCompare(b, LANGUAGE_CONFIG[language].locale)),
   ];
   const hasMore = shown.length > 8;
+  const hintPattern = hint
+    ? Array.from(hint.word)
+        .map((letter, index) => (index < hintLetterCount ? letter : "_"))
+        .join("")
+        .toUpperCase()
+    : "";
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -251,7 +259,10 @@ export function Index() {
     if (!solutions.has(word)) return setMessage(t(language, "unknownWord"));
 
     setBad(false);
-    if (hint && word.startsWith(hint.prefix) && word.length === hint.length) setHint(null);
+    if (hint && word.startsWith(hint.prefix) && word.length === hint.length) {
+      setHint(null);
+      setHintLetterCount(0);
+    }
     setProgress((current) => ({ ...current, found: [word, ...current.found] }));
     const isPangram = word === puzzle.pangram;
     if (isPangram) setPangramCelebration(true);
@@ -495,9 +506,14 @@ export function Index() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (hint) return setHint(null);
+                      if (hint) {
+                        setHint(null);
+                        setHintLetterCount(0);
+                        return;
+                      }
                       const nextHint = hintFor(puzzle.solutions, found, hintN);
                       setHint(nextHint);
+                      setHintLetterCount(nextHint?.prefix.length ?? 0);
                       if (nextHint) {
                         setProgress((current) => ({
                           ...current,
@@ -530,13 +546,27 @@ export function Index() {
               )}
             </div>
             {hint && !revealed && (
-              <div className="game-hint flex items-center gap-2 text-sm text-foreground">
-                <p>
-                  {t(language, "hintText", {
+              <div className="game-hint flex flex-wrap items-center justify-center gap-2 text-sm text-foreground">
+                <p
+                  className="font-mono text-base font-bold tracking-[0.18em]"
+                  aria-label={t(language, "hintPattern", {
                     length: hint.length,
-                    prefix: hint.prefix.toUpperCase(),
+                    pattern: hintPattern,
                   })}
+                >
+                  {hintPattern}
                 </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHintLetterCount((current) => Math.min(current + 1, hint.word.length))
+                  }
+                  disabled={hintLetterCount >= hint.word.length}
+                  aria-label={t(language, "revealHintLetter")}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border p-0 text-xs font-bold disabled:opacity-40"
+                >
+                  +
+                </button>
                 <button
                   type="button"
                   onClick={() => setDefinitionWord({ word: hint.word, showWord: false })}

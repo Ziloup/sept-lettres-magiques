@@ -6,6 +6,7 @@ import { Index } from "@/routes/index";
 import { dateKey } from "@/lib/dates";
 import { puzzleForLanguage } from "@/lib/puzzles";
 import { progressKey } from "@/lib/progress";
+import { hintFor } from "@/lib/wordwheel";
 
 const dictionaries: Record<string, string> = {
   "/mots.txt": readFileSync(resolve(process.cwd(), "public/mots.txt"), "utf8"),
@@ -56,6 +57,28 @@ describe("app screen", () => {
 
     expect(await screen.findByText("Ada")).toBeInTheDocument();
     expect(screen.queryByText(/1 indice/)).not.toBeInTheDocument();
+  });
+
+  it("reveals one missing hint letter at a time", async () => {
+    const today = dateKey();
+    const puzzle = puzzleForLanguage(dictionaries["/mots.txt"]!.split("\n"), today, "fr");
+    const hint = hintFor(puzzle.solutions, [], 0)!;
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "💡 Indice" }));
+
+    const pattern = () => document.querySelector(".game-hint p")!;
+    const expectedPattern = (letterCount: number) =>
+      hint.word.slice(0, letterCount).padEnd(hint.length, "_").toUpperCase();
+    expect(pattern()).toHaveTextContent(expectedPattern(hint.prefix.length));
+
+    const revealButton = screen.getByRole("button", { name: "Révéler la prochaine lettre" });
+    for (let letterCount = hint.prefix.length; letterCount < hint.word.length; letterCount++) {
+      fireEvent.click(revealButton);
+      expect(pattern()).toHaveTextContent(expectedPattern(letterCount + 1));
+    }
+    expect(revealButton).toBeDisabled();
   });
 
   it("switches languages and opens the archive", async () => {
