@@ -541,9 +541,20 @@ export function Index() {
               )}
             </div>
             {hint && !revealed && (
-              <div className="game-hint flex flex-wrap items-center justify-center gap-2 text-sm text-foreground">
+              <div className="game-hint flex flex-wrap items-center justify-center gap-2 text-foreground">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHintLetterCount((current) => Math.min(current + 1, hint.word.length))
+                  }
+                  disabled={hintLetterCount >= hint.word.length}
+                  aria-label={t(language, "revealHintLetter")}
+                  className="flex min-h-12 min-w-12 items-center justify-center rounded-xl bg-secondary px-3 py-2 text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold text-secondary-foreground shadow-sm disabled:opacity-40"
+                >
+                  +
+                </button>
                 <p
-                  className="font-mono text-base font-bold tracking-[0.18em]"
+                  className="flex min-h-12 items-center justify-center rounded-xl bg-secondary px-3 py-2 font-mono text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold tracking-[0.12em] text-secondary-foreground shadow-sm"
                   aria-label={t(language, "hintPattern", {
                     length: hint.length,
                     pattern: hintPattern,
@@ -553,20 +564,9 @@ export function Index() {
                 </p>
                 <button
                   type="button"
-                  onClick={() =>
-                    setHintLetterCount((current) => Math.min(current + 1, hint.word.length))
-                  }
-                  disabled={hintLetterCount >= hint.word.length}
-                  aria-label={t(language, "revealHintLetter")}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border p-0 text-xs font-bold disabled:opacity-40"
-                >
-                  +
-                </button>
-                <button
-                  type="button"
                   onClick={() => setDefinitionWord({ word: hint.word, showWord: false })}
                   aria-label={t(language, "showHintDefinition")}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border p-0 text-xs font-bold"
+                  className="flex min-h-12 min-w-12 items-center justify-center rounded-xl bg-secondary px-3 py-2 text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold text-secondary-foreground shadow-sm"
                 >
                   ?
                 </button>
