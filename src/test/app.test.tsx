@@ -45,7 +45,15 @@ describe("app screen", () => {
       name: "Voir la définition sans révéler le mot",
     });
     expect(hintDefinitionButton).toHaveTextContent("?");
-    expect(hintDefinitionButton).toHaveClass("rounded-full");
+    expect(hintDefinitionButton).toHaveClass("rounded-xl", "bg-secondary");
+
+    const hintFields = document.querySelector(".game-hint")!;
+    expect(hintFields.children[0]).toHaveTextContent("+");
+    expect(hintFields.children[1]).toHaveClass("bg-secondary", "font-mono");
+    expect(hintFields.children[2]).toBe(hintDefinitionButton);
+    for (const field of Array.from(hintFields.children)) {
+      expect(field).toHaveClass("bg-secondary");
+    }
 
     const scoresButton = screen.getByRole("button", { name: "Scores du jour" });
     expect(scoresButton).not.toHaveTextContent("Scores du jour");
