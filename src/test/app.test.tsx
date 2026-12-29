@@ -112,7 +112,7 @@ describe("app screen", () => {
     expect(document.querySelector(".found-words-list")).toHaveClass("overflow-y-auto");
   });
 
-  it("keeps recent words first, sorts the rest, and expands the list", async () => {
+  it("sorts all found words alphabetically and expands the list", async () => {
     const today = dateKey();
     const puzzle = puzzleForLanguage(dictionaries["/mots.txt"]!.split("\n"), today, "fr");
     const found = puzzle.solutions.slice(0, 12).reverse();
@@ -125,10 +125,9 @@ describe("app screen", () => {
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
     const list = document.querySelector(".found-words-list")!;
     expect(list.querySelectorAll("button")).toHaveLength(12);
-    expect(Array.from(list.querySelectorAll("button"), (button) => button.textContent)).toEqual([
-      ...found.slice(0, 3),
-      ...found.slice(3).sort((a, b) => a.localeCompare(b, "fr-FR")),
-    ]);
+    expect(Array.from(list.querySelectorAll("button"), (button) => button.textContent)).toEqual(
+      [...found].sort((a, b) => a.localeCompare(b, "fr-FR")),
+    );
     expect(list).toHaveAttribute("data-no-swipe");
     expect(list).not.toHaveClass("found-words-list-expanded");
 

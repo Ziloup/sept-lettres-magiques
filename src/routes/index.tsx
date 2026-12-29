@@ -228,14 +228,9 @@ export function Index() {
     ? tiles.map((_, index) => picks.includes(index))
     : usedTiles(normalizedInput, tiles);
   const wordsToShow = puzzle ? (revealed ? puzzle.solutions : found) : [];
-  const recentFound = found.slice(0, 3).filter((word) => wordsToShow.includes(word));
-  const recentFoundSet = new Set(recentFound);
-  const shown = [
-    ...recentFound,
-    ...wordsToShow
-      .filter((word) => !recentFoundSet.has(word))
-      .sort((a, b) => a.localeCompare(b, LANGUAGE_CONFIG[language].locale)),
-  ];
+  const shown = [...wordsToShow].sort((a, b) =>
+    a.localeCompare(b, LANGUAGE_CONFIG[language].locale),
+  );
   const hasMore = shown.length > 8;
   const hintPattern = hint
     ? Array.from(hint.word)
