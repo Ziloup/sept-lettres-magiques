@@ -57,6 +57,7 @@ const messages: Record<Language, Record<string, string>> = {
     definitionError: "La définition est indisponible pour le moment.",
     noDefinition: "Aucune définition trouvée.",
     definitionSource: "Source : Wiktionary · CC BY-SA",
+    viewOnCnrtl: "Voir sur CNRTL (TLFi)",
     close: "Fermer",
     darkMode: "Activer le mode sombre",
     lightMode: "Activer le mode clair",
