@@ -84,7 +84,7 @@ export function DefinitionDialog({
             <div className="mt-4 space-y-2">
               {result.groups.map((group, index) => (
                 <details
-                  key={group.label ?? index}
+                  key={`${group.label ?? "definitions"}-${index}`}
                   open={index === 0}
                   className="rounded-lg border px-3 py-2"
                 >

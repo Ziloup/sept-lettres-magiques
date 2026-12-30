@@ -14,139 +14,12 @@ export type DefinitionResult = {
 
 type WikiResponse = {
   query?: {
-    pages?: Record<string, { extract?: string }>;
     search?: { title: string }[];
   };
 };
 
 type WikiParseResponse = {
   parse?: { wikitext?: { "*": string } };
-};
-
-const languageHeadings: Record<Language, RegExp> = {
-  en: /^==\s*English\s*==\s*$/,
-  fr: /^==\s*Français\s*==\s*$/,
-  de: /^==\s*.*\(Deutsch\).*==\s*$/,
-};
-
-const definitionHeadings: Record<Language, RegExp> = {
-  en: /^===\s*(Noun|Verb|Adjective|Adverb|Pronoun|Preposition|Conjunction|Interjection|Determiner|Numeral|Particle)\b/i,
-  fr: /^===\s*(Nom|Verbe|Adjectif|Adverbe|Pronom|Préposition|Conjonction|Interjection|Déterminant|Numéral|Particule)\b/i,
-  de: /^===\s*.*(Substantiv|Verb|Adjektiv|Adverb|Pronomen|Präposition|Konjunktion|Interjektion|Artikel|Zahlwort|Partikel)/i,
-};
-
-function languageSection(extract: string, language: Language) {
-  const lines = extract.split("\n");
-  const start = lines.findIndex((line) => languageHeadings[language].test(line.trim()));
-  if (start < 0) return extract;
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index++) {
-    const line = lines[index]?.trim() ?? "";
-    if (/^==[^=].*==\s*$/.test(line) && !line.startsWith("===")) {
-      end = index;
-      break;
-    }
-  }
-  return lines.slice(start + 1, end).join("\n");
-}
-
-function definitionSection(
-  section: string,
-  language: Language,
-): { label?: string; content: string } {
-  const lines = section.split("\n");
-  const start = lines.findIndex((line) => definitionHeadings[language].test(line.trim()));
-  if (start < 0) return { content: section };
-  let end = lines.length;
-  for (let index = start + 1; index < lines.length; index++) {
-    const line = lines[index]?.trim() ?? "";
-    if (/^===?\s*.*===?\s*$/.test(line)) {
-      end = index;
-      break;
-    }
-  }
-  const label = lines[start].trim().replace(/^={2,}\s*|\s*={2,}$/g, "");
-  return { label, content: lines.slice(start + 1, end).join("\n") };
-}
-
-function cleanDefinition(line: string) {
-  return line
-    .replace(/<[^>]*>/g, "")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/^#+\s*/, "")
-    .replace(/^\[\d+\]\s*/, "")
-    .replace(/^\*\s*/, "")
-    .trim();
-}
-
-const NON_DEFINITION_PATTERNS: Record<Language, RegExp> = {
-  en: /^(Etymology|Pronunciation|Derived terms|Related terms|See also|References|External links|Anagrams|Hyphenation|Usage notes|Alternative forms|Synonyms|Antonyms|Hypernyms|Hyponyms|Meronyms|Holonyms|Coordinate terms|Translations|Descendants|Inherited from|From)/i,
-  fr: /^(Étymologie|Prononciation|Dérivés|Termes apparentés|Voir aussi|Références|Liens externes|Anagrammes|Synonymes|Antonymes|Hyperonymes|Hypronymes|Méronymes|Holonymes|Termes coordinés|Traductions|Descendants|Issu de|Du)/i,
-  de: /^(Worttrennung|Aussprache|Reime|Grammatik|Etymologie|Synonyme|Antonyme|Hyperonym|Hyponym|Partial|Kohyponym|Übersetzungen|Nachkommen|Erbt von|Von)/i,
-};
-
-export function parseDefinitions(extract: string, language: Language) {
-  const { content } = definitionSection(languageSection(extract, language), language);
-  const lines = content
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  let candidates: string[];
-
-  if (language === "en") {
-    candidates = lines.filter((line) => line.startsWith("#"));
-  } else if (language === "de") {
-    candidates = lines.filter((line) => /^\[\d+\]/.test(line));
-  } else {
-    candidates = lines.filter((line) => {
-      if (line.length < 15 || line.startsWith("===") || line.startsWith("Note")) return false;
-      if (/^===.*===$/.test(line)) return false;
-      if (NON_DEFINITION_PATTERNS[language].test(line)) return false;
-      return !line.includes("\\p") && !line.includes("IPA:") && !line.includes("API:");
-    });
-  }
-
-  if (candidates.length === 0) {
-    candidates = lines.filter((line) => {
-      const cleaned = cleanDefinition(line);
-      if (/^===.*===$/.test(cleaned)) return false;
-      return (
-        cleaned.length >= 15 &&
-        !NON_DEFINITION_PATTERNS[language].test(cleaned) &&
-        !/^(Note|Worttrennung|Aussprache|Reime|IPA:|API:)/i.test(cleaned)
-      );
-    });
-  }
-
-  return [...new Set(candidates.map(cleanDefinition).filter(Boolean))].slice(0, 3);
-}
-
-const FR_PART_OF_SPEECH_LABELS: Record<string, string> = {
-  nom: "Nom commun",
-  verbe: "Verbe",
-  adjectif: "Adjectif",
-  adverbe: "Adverbe",
-  pronom: "Pronom",
-  préposition: "Préposition",
-  conjonction: "Conjonction",
-  interjection: "Interjection",
-  déterminant: "Déterminant",
-  numéral: "Numéral",
-  particule: "Particule",
-};
-
-const FR_REGISTER_LABELS: Record<string, string> = {
-  populaire: "Populaire",
-  familier: "Familier",
-  vieilli: "Vieilli",
-  littéraire: "Littéraire",
-  argot: "Argot",
-  afrique: "Afrique",
-  amérique: "Amérique",
-  canada: "Canada",
-  belgique: "Belgique",
-  suisse: "Suisse",
-  québec: "Québec",
 };
 
 function splitTopLevelParams(inner: string): string[] {
@@ -213,22 +86,108 @@ function transformTemplates(
   return result;
 }
 
-function cleanFrDefinition(line: string) {
-  const withoutMarker = line.replace(/^#+\s*/, "");
-  const withLabels = transformTemplates(withoutMarker, (name) => {
-    const label = FR_REGISTER_LABELS[name.toLowerCase()];
-    return label ? `(${label})` : "";
-  });
-  return withLabels
+function cleanWikitext(text: string) {
+  return text
+    .replace(/<ref\b[^>]*>.*?<\/ref>/g, "")
+    .replace(/<ref\b[^>]*\/>/g, "")
     .replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2")
     .replace(/\[\[([^\]]*)\]\]/g, "$1")
     .replace(/\[https?:\/\/[^\s\]]+\s+([^\]]*)\]/g, "$1")
     .replace(/\[https?:\/\/[^\]]*\]/g, "")
     .replace(/<[^>]*>/g, "")
     .replace(/'{2,}/g, "")
+    .replace(/\(\s*\)/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
+
+function isHashDefinitionLine(line: string) {
+  if (!line.startsWith("#")) return false;
+  if (line.includes("{{exemple") || line.includes("{{quote") || line.includes("{{RQ:")) {
+    return false;
+  }
+  const markerEnd = line.search(/[^#]/);
+  if (markerEnd < 0) return false;
+  const next = line[markerEnd];
+  return next !== "*" && next !== ":" && next !== ";" && next !== "!";
+}
+
+function fixDefinitionText(text: string) {
+  return text.replace(/ \./g, ".");
+}
+
+function isUsableDefinition(text: string) {
+  return text.length > 0 && !/ [,]/.test(text) && !/^\(.*\)$/.test(text);
+}
+
+type WikitextSection = { label: string; lines: string[] };
+
+function wikitextSections(
+  wikitext: string,
+  chapterHeading: RegExp,
+  partOfSpeechLabel: (heading: string) => string | null,
+): WikitextSection[] {
+  const lines = wikitext.split("\n").map((line) => line.trim());
+  const start = lines.findIndex((line) => chapterHeading.test(line));
+  if (start < 0) return [];
+  const sections: WikitextSection[] = [];
+  let current: WikitextSection | null = null;
+  for (let index = start + 1; index < lines.length; index++) {
+    const line = lines[index];
+    if (/^==[^=]/.test(line)) break;
+    const heading = line.match(/^(={3,})\s*(.*?)\s*\1\s*$/);
+    if (heading) {
+      const label = partOfSpeechLabel(heading[2]);
+      current = label ? { label, lines: [] } : null;
+      if (current) sections.push(current);
+      continue;
+    }
+    current?.lines.push(line);
+  }
+  return sections;
+}
+
+function buildGroups(
+  sections: WikitextSection[],
+  cleanLine: (line: string) => string,
+): DefinitionGroup[] {
+  return sections
+    .map((section) => ({
+      label: section.label,
+      definitions: [
+        ...new Set(section.lines.map(cleanLine).map(fixDefinitionText).filter(isUsableDefinition)),
+      ],
+    }))
+    .filter((group) => group.definitions.length > 0);
+}
+
+const FR_PART_OF_SPEECH_LABELS: Record<string, string> = {
+  nom: "Nom commun",
+  verbe: "Verbe",
+  adjectif: "Adjectif",
+  adverbe: "Adverbe",
+  pronom: "Pronom",
+  préposition: "Préposition",
+  conjonction: "Conjonction",
+  interjection: "Interjection",
+  déterminant: "Déterminant",
+  numéral: "Numéral",
+  particule: "Particule",
+};
+
+const FR_REGISTER_LABELS: Record<string, string> = {
+  populaire: "Populaire",
+  familier: "Familier",
+  vieilli: "Vieilli",
+  littéraire: "Littéraire",
+  argot: "Argot",
+  afrique: "Afrique",
+  amérique: "Amérique",
+  canada: "Canada",
+  belgique: "Belgique",
+  suisse: "Suisse",
+  québec: "Québec",
+};
 
 function frPartOfSpeechLabel(heading: string): string | null {
   const template = heading.match(/\{\{S\|([^}|]+)/);
@@ -236,64 +195,142 @@ function frPartOfSpeechLabel(heading: string): string | null {
   return FR_PART_OF_SPEECH_LABELS[key] ?? null;
 }
 
-function isFrDefinitionLine(line: string) {
-  if (!line.startsWith("#") || line.includes("{{exemple")) return false;
-  const markerEnd = line.search(/[^#]/);
-  if (markerEnd < 0) return false;
-  const next = line[markerEnd];
-  return next !== "*" && next !== ":" && next !== ";" && next !== "!";
+function cleanFrDefinition(line: string) {
+  const withoutMarker = line.replace(/^#+\s*/, "");
+  const withLabels = transformTemplates(withoutMarker, (name) => {
+    const label = FR_REGISTER_LABELS[name.toLowerCase()];
+    return label ? `(${label})` : "";
+  });
+  return cleanWikitext(withLabels);
 }
 
 export function parseFrDefinitions(wikitext: string): DefinitionGroup[] {
-  const lines = wikitext.split("\n").map((line) => line.trim());
-  const start = lines.findIndex((line) =>
-    /^==\s*(\{\{langue\|fr\}\}|français)\s*==\s*$/i.test(line),
-  );
-  if (start < 0) return [];
-  const groups: DefinitionGroup[] = [];
-  let label: string | null = null;
-  let definitions: string[] = [];
-  const flush = () => {
-    if (label && definitions.length > 0) {
-      groups.push({ label, definitions: [...new Set(definitions)] });
+  const sections = wikitextSections(
+    wikitext,
+    /^==\s*(\{\{langue\|fr\}\}|français)\s*==\s*$/i,
+    frPartOfSpeechLabel,
+  ).map((section) => ({ ...section, lines: section.lines.filter(isHashDefinitionLine) }));
+  return buildGroups(sections, cleanFrDefinition);
+}
+
+const EN_PART_OF_SPEECH_LABELS: Record<string, string> = {
+  noun: "Noun",
+  verb: "Verb",
+  adjective: "Adjective",
+  adverb: "Adverb",
+  pronoun: "Pronoun",
+  preposition: "Preposition",
+  conjunction: "Conjunction",
+  interjection: "Interjection",
+  determiner: "Determiner",
+  numeral: "Numeral",
+  particle: "Particle",
+};
+
+function enPartOfSpeechLabel(heading: string): string | null {
+  return EN_PART_OF_SPEECH_LABELS[heading.trim().toLowerCase()] ?? null;
+}
+
+function cleanEnDefinition(line: string) {
+  const withoutMarker = line.replace(/^#+\s*/, "");
+  const withLabels = transformTemplates(withoutMarker, (name, params) => {
+    const lower = name.toLowerCase();
+    if (lower === "qualifier" || lower === "label" || lower === "lbl" || lower === "lb") {
+      const labels = params.filter(
+        (param) => param.trim() && !param.includes("=") && param.trim() !== "en",
+      );
+      return labels.length > 0 ? `(${labels.join(", ")})` : "";
     }
-    label = null;
-    definitions = [];
-  };
-  for (let index = start + 1; index < lines.length; index++) {
-    const line = lines[index];
-    if (/^==[^=]/.test(line)) break;
-    const heading = line.match(/^(={3,})\s*(.*?)\s*\1\s*$/);
-    if (heading) {
-      flush();
-      label = frPartOfSpeechLabel(heading[2]);
+    if (lower === "taxfmt") return params[0]?.trim() ?? "";
+    if (lower === "ellipsis of") {
+      const term = params[1]?.trim();
+      const gloss = params
+        .find((param) => param.startsWith("t="))
+        ?.slice(2)
+        .trim();
+      if (!term) return "";
+      return `Ellipsis of ${term}${gloss ? ` (${gloss})` : ""}`;
+    }
+    return "";
+  });
+  return cleanWikitext(withLabels);
+}
+
+export function parseEnDefinitions(wikitext: string): DefinitionGroup[] {
+  const sections = wikitextSections(wikitext, /^==\s*English\s*==\s*$/i, enPartOfSpeechLabel).map(
+    (section) => ({ ...section, lines: section.lines.filter(isHashDefinitionLine) }),
+  );
+  return buildGroups(sections, cleanEnDefinition);
+}
+
+const DE_PART_OF_SPEECH_LABELS: Record<string, string> = {
+  substantiv: "Substantiv",
+  verb: "Verb",
+  adjektiv: "Adjektiv",
+  adverb: "Adverb",
+  pronomen: "Pronomen",
+  präposition: "Präposition",
+  konjunktion: "Konjunktion",
+  interjektion: "Interjektion",
+  artikel: "Artikel",
+  zahlwort: "Zahlwort",
+  partikel: "Partikel",
+};
+
+function dePartOfSpeechLabel(heading: string): string | null {
+  const wordClass = heading.match(/\{\{Wortart\|([^}|]+)/);
+  if (!wordClass) return null;
+  const base = DE_PART_OF_SPEECH_LABELS[wordClass[1].trim().toLowerCase()];
+  if (!base) return null;
+  const genus = heading.match(/\{\{([nmf])\}\}/);
+  return genus ? `${base} (${genus[1]})` : base;
+}
+
+function deDefinitionLines(lines: string[]): string[] {
+  const result: string[] = [];
+  let inDefinitions = false;
+  for (const line of lines) {
+    if (/^\{\{Bedeutungen\}\}/.test(line)) {
+      inDefinitions = true;
       continue;
     }
-    if (label && isFrDefinitionLine(line)) {
-      const cleaned = cleanFrDefinition(line);
-      if (cleaned && !/ [,.]/.test(cleaned)) definitions.push(cleaned);
+    if (inDefinitions && /^\{\{[A-ZÄÖÜ]/.test(line)) {
+      inDefinitions = false;
+      continue;
     }
+    if (inDefinitions && /^:\[\d+\]/.test(line)) result.push(line);
   }
-  flush();
-  return groups;
+  return result;
 }
 
-async function fetchExtract(language: Language, title: string): Promise<string | undefined> {
-  const params = new URLSearchParams({
-    action: "query",
-    prop: "extracts",
-    explaintext: "1",
-    titles: title,
-    format: "json",
-    origin: "*",
+function cleanDeDefinition(line: string) {
+  const withoutMarker = line.replace(/^:\[\d+\]\s*/, "");
+  const withLabels = transformTemplates(withoutMarker, (name, params) => {
+    if (name === "K") {
+      const labels = params.filter((param) => param.trim() && !param.includes("="));
+      return labels.length > 0 ? `(${labels.join(", ")})` : "";
+    }
+    return "";
   });
-  const response = await fetch(`https://${language}.wiktionary.org/w/api.php?${params}`);
-  if (!response.ok) throw new Error(`Definition request failed: ${response.status}`);
-  const data = (await response.json()) as WikiResponse;
-  return Object.values(data.query?.pages ?? {})[0]?.extract;
+  return cleanWikitext(withLabels);
 }
 
-async function fetchFrWikitext(title: string): Promise<string | undefined> {
+export function parseDeDefinitions(wikitext: string): DefinitionGroup[] {
+  const sections = wikitextSections(
+    wikitext,
+    /^==.*\{\{Sprache\|Deutsch\}\}.*==\s*$/,
+    dePartOfSpeechLabel,
+  ).map((section) => ({ ...section, lines: deDefinitionLines(section.lines) }));
+  return buildGroups(sections, cleanDeDefinition);
+}
+
+export function parseWikitextDefinitions(language: Language, wikitext: string): DefinitionGroup[] {
+  if (language === "fr") return parseFrDefinitions(wikitext);
+  if (language === "de") return parseDeDefinitions(wikitext);
+  return parseEnDefinitions(wikitext);
+}
+
+async function fetchWikitext(language: Language, title: string): Promise<string | undefined> {
   const params = new URLSearchParams({
     action: "parse",
     prop: "wikitext",
@@ -301,7 +338,7 @@ async function fetchFrWikitext(title: string): Promise<string | undefined> {
     format: "json",
     origin: "*",
   });
-  const response = await fetch(`https://fr.wiktionary.org/w/api.php?${params}`);
+  const response = await fetch(`https://${language}.wiktionary.org/w/api.php?${params}`);
   if (!response.ok) throw new Error(`Definition request failed: ${response.status}`);
   const data = (await response.json()) as WikiParseResponse;
   return data.parse?.wikitext?.["*"];
@@ -329,15 +366,8 @@ async function fetchGroups(
   language: Language,
   title: string,
 ): Promise<DefinitionGroup[] | undefined> {
-  if (language === "fr") {
-    const wikitext = await fetchFrWikitext(title);
-    return wikitext === undefined ? undefined : parseFrDefinitions(wikitext);
-  }
-  const extract = await fetchExtract(language, title);
-  if (extract === undefined) return undefined;
-  const { label } = definitionSection(languageSection(extract, language), language);
-  const definitions = parseDefinitions(extract, language);
-  return definitions.length > 0 ? [{ label, definitions }] : [];
+  const wikitext = await fetchWikitext(language, title);
+  return wikitext === undefined ? undefined : parseWikitextDefinitions(language, wikitext);
 }
 
 export async function fetchDefinition(language: Language, word: string): Promise<DefinitionResult> {
