@@ -43,7 +43,7 @@ export function DefinitionDialog({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const hasDefinitions = result && result.definitions.length > 0;
+  const hasDefinitions = result && result.groups.some((group) => group.definitions.length > 0);
   const showCnrtlFallback = language === "fr" && result && !hasDefinitions && result.cnrtlUrl;
 
   return (
@@ -81,11 +81,24 @@ export function DefinitionDialog({
           {error && <p>{t(language, "definitionError")}</p>}
           {result && !hasDefinitions && !showCnrtlFallback && <p>{t(language, "noDefinition")}</p>}
           {hasDefinitions && (
-            <ol className="list-decimal space-y-2 pl-5">
-              {result.definitions.map((definition) => (
-                <li key={definition}>{definition}</li>
+            <div className="mt-4 space-y-2">
+              {result.groups.map((group, index) => (
+                <details
+                  key={group.label ?? index}
+                  open={index === 0}
+                  className="rounded-lg border px-3 py-2"
+                >
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {group.label ?? t(language, "definitions")} · {group.definitions.length}
+                  </summary>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-6">
+                    {group.definitions.map((definition) => (
+                      <li key={definition}>{definition}</li>
+                    ))}
+                  </ol>
+                </details>
               ))}
-            </ol>
+            </div>
           )}
           {showCnrtlFallback && (
             <div className="rounded-lg border border-dashed p-4 text-center">

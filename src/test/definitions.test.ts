@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchDefinition, parseDefinitions } from "@/lib/definitions";
+import { fetchDefinition, parseDefinitions, parseFrDefinitions } from "@/lib/definitions";
 
 describe("definition parsing", () => {
   it("reads English numbered definitions", () => {
@@ -51,6 +51,71 @@ describe("definition parsing", () => {
   });
 });
 
+describe("French wikitext parsing", () => {
+  const torcherWikitext = `== {{langue|fr}} ==
+=== {{S|étymologie}} ===
+: (nom) De [[torchis]].
+=== {{S|nom|fr}} ===
+{{fr-rég|tɔʁ.ʃe}}
+'''torcher''' {{pron|tɔʁ.ʃe|fr}} {{m}}
+# Ouvrier qui construit des ouvrages en [[torchis]].
+#* {{exemple|lang=fr}}
+==== {{S|traductions}} ====
+{{trad-début}}
+* {{T|hr}} : krpač
+{{trad-fin}}
+=== {{S|verbe|fr}} ===
+'''torcher''' {{pron|tɔʁ.ʃe|fr}} {{t|fr}} {{conj|grp=1|fr}}
+# [[essuyer|Essuyer]], [[enlever]] la [[saleté]].
+#* {{exemple | lang=fr
+ | La table était bonne, et je jouissais largement de la permission de la quitter. — (Jules Barbey d'Aurevilly)
+ | source={{w|Jules Barbey d'Aurevilly}}}}
+## Essuyer le derrière, l'anus.
+# {{populaire|fr}} Faire [[grossièrement]].
+#* {{exemple | lang=fr | Cela est bien '''torché'''.}}
+# [[bruler|Bruler]] avec une [[torche]], une [[torchère]].
+==== {{S|dérivés}} ====
+* [[torchage]]
+* [[torchée]]
+== Ancien français ==
+=== {{S|nom|fr}} ===
+# Vieille définition.
+`;
+
+  it("groups definitions by part of speech and drops examples and translations", () => {
+    expect(parseFrDefinitions(torcherWikitext)).toEqual([
+      {
+        label: "Nom commun",
+        definitions: ["Ouvrier qui construit des ouvrages en torchis."],
+      },
+      {
+        label: "Verbe",
+        definitions: [
+          "Essuyer, enlever la saleté.",
+          "Essuyer le derrière, l'anus.",
+          "(Populaire) Faire grossièrement.",
+          "Bruler avec une torche, une torchère.",
+        ],
+      },
+    ]);
+  });
+
+  it("returns empty array when no French chapter exists", () => {
+    expect(parseFrDefinitions("== English ==\n=== Noun ===\n# A fruit.")).toEqual([]);
+  });
+
+  it("drops definitions garbled by stripped templates", () => {
+    const wikitext = `== {{langue|fr}} ==
+=== {{S|nom|fr}} ===
+# Fruit du pommier.
+# de forme ou venant recouvrir une surface pour la {{nil}}, la {{nil}} ou la {{nil}}.
+`;
+    expect(parseFrDefinitions(wikitext)).toEqual([
+      { label: "Nom commun", definitions: ["Fruit du pommier."] },
+    ]);
+  });
+});
+
 describe("fetchDefinition", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -60,7 +125,12 @@ describe("fetchDefinition", () => {
     return { ok: true, json: async () => body } as Response;
   }
 
-  const hoteExtract = `== Français ==\n=== Nom commun ===\nPersonne qui vous accueille dans sa maison.`;
+  const hoteWikitext = `== {{langue|fr}} ==
+=== {{S|nom|fr}} ===
+'''hôte''' {{pron|ot|fr}} {{m}}
+# Personne qui [[accueillir|accueille]] qqn dans sa maison.
+#* {{exemple|lang=fr|Notre hôte est absent.}}
+`;
 
   it("resolves accented titles through search when the direct lookup misses", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -68,16 +138,18 @@ describe("fetchDefinition", () => {
       if (url.searchParams.get("list") === "search") {
         return jsonResponse({ query: { search: [{ title: "hôte" }] } });
       }
-      if (url.searchParams.get("titles") === "hote") {
-        return jsonResponse({ query: { pages: { "-1": { title: "hote", missing: "" } } } });
+      if (url.searchParams.get("page") === "hote") {
+        return jsonResponse({ error: { code: "missingtitle" } });
       }
-      return jsonResponse({ query: { pages: { 1: { extract: hoteExtract } } } });
+      return jsonResponse({ parse: { wikitext: { "*": hoteWikitext } } });
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await fetchDefinition("fr", "hote");
 
-    expect(result.definitions).toEqual(["Personne qui vous accueille dans sa maison."]);
+    expect(result.groups).toEqual([
+      { label: "Nom commun", definitions: ["Personne qui accueille qqn dans sa maison."] },
+    ]);
     expect(result.sourceUrl).toBe("https://fr.wiktionary.org/wiki/h%C3%B4te");
     expect(result.cnrtlUrl).toBe("https://www.cnrtl.fr/definition/h%C3%B4te");
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -89,25 +161,41 @@ describe("fetchDefinition", () => {
       if (url.searchParams.get("list") === "search") {
         return jsonResponse({ query: { search: [{ title: "hôtel" }] } });
       }
-      return jsonResponse({ query: { pages: { "-1": { title: "hote", missing: "" } } } });
+      return jsonResponse({ error: { code: "missingtitle" } });
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await fetchDefinition("fr", "hote");
 
-    expect(result.definitions).toEqual([]);
+    expect(result.groups).toEqual([]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("does not search when the direct lookup succeeds", async () => {
     const fetchMock = vi.fn(async () =>
-      jsonResponse({ query: { pages: { 1: { extract: hoteExtract } } } }),
+      jsonResponse({ parse: { wikitext: { "*": hoteWikitext } } }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await fetchDefinition("fr", "hôte");
 
-    expect(result.definitions).toEqual(["Personne qui vous accueille dans sa maison."]);
+    expect(result.groups).toEqual([
+      { label: "Nom commun", definitions: ["Personne qui accueille qqn dans sa maison."] },
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps extract parsing for English with a part-of-speech label", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        query: { pages: { 1: { extract: "== English ==\n=== Noun ===\n# A round fruit." } } },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchDefinition("en", "apple");
+
+    expect(result.groups).toEqual([{ label: "Noun", definitions: ["A round fruit."] }]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
