@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { parseDefinitions } from "@/lib/definitions";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fetchDefinition, parseDefinitions } from "@/lib/definitions";
 
 describe("definition parsing", () => {
   it("reads English numbered definitions", () => {
@@ -48,5 +48,66 @@ describe("definition parsing", () => {
   it("returns empty array when no definitions found", () => {
     const extract = `== Français ==\n=== Étymologie ===\nDu latin.\n=== Prononciation ===\n[test]\n`;
     expect(parseDefinitions(extract, "fr")).toEqual([]);
+  });
+});
+
+describe("fetchDefinition", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function jsonResponse(body: unknown) {
+    return { ok: true, json: async () => body } as Response;
+  }
+
+  const hoteExtract = `== Français ==\n=== Nom commun ===\nPersonne qui vous accueille dans sa maison.`;
+
+  it("resolves accented titles through search when the direct lookup misses", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.searchParams.get("list") === "search") {
+        return jsonResponse({ query: { search: [{ title: "hôte" }] } });
+      }
+      if (url.searchParams.get("titles") === "hote") {
+        return jsonResponse({ query: { pages: { "-1": { title: "hote", missing: "" } } } });
+      }
+      return jsonResponse({ query: { pages: { 1: { extract: hoteExtract } } } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchDefinition("fr", "hote");
+
+    expect(result.definitions).toEqual(["Personne qui vous accueille dans sa maison."]);
+    expect(result.sourceUrl).toBe("https://fr.wiktionary.org/wiki/h%C3%B4te");
+    expect(result.cnrtlUrl).toBe("https://www.cnrtl.fr/definition/h%C3%B4te");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("ignores search results that do not match the word", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.searchParams.get("list") === "search") {
+        return jsonResponse({ query: { search: [{ title: "hôtel" }] } });
+      }
+      return jsonResponse({ query: { pages: { "-1": { title: "hote", missing: "" } } } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchDefinition("fr", "hote");
+
+    expect(result.definitions).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not search when the direct lookup succeeds", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ query: { pages: { 1: { extract: hoteExtract } } } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchDefinition("fr", "hôte");
+
+    expect(result.definitions).toEqual(["Personne qui vous accueille dans sa maison."]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
