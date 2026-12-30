@@ -1,3 +1,4 @@
+import { normalize } from "./wordwheel";
 import type { Language } from "./languages";
 
 export type DefinitionResult = {
@@ -9,6 +10,12 @@ export type DefinitionResult = {
 type WikiResponse = {
   query?: {
     pages?: Record<string, { extract?: string }>;
+  };
+};
+
+type WikiSearchResponse = {
+  query?: {
+    search?: { title: string }[];
   };
 };
 
@@ -106,10 +113,7 @@ export function parseDefinitions(extract: string, language: Language) {
   return [...new Set(candidates.map(cleanDefinition).filter(Boolean))].slice(0, 3);
 }
 
-export async function fetchDefinition(language: Language, word: string): Promise<DefinitionResult> {
-  const title = language === "de" ? word.charAt(0).toUpperCase() + word.slice(1) : word;
-  const sourceUrl = `https://${language}.wiktionary.org/wiki/${encodeURIComponent(title)}`;
-  const cnrtlUrl = language === "fr" ? `https://www.cnrtl.fr/definition/${encodeURIComponent(word)}` : undefined;
+async function fetchExtract(language: Language, title: string): Promise<string | undefined> {
   const params = new URLSearchParams({
     action: "query",
     prop: "extracts",
@@ -121,7 +125,43 @@ export async function fetchDefinition(language: Language, word: string): Promise
   const response = await fetch(`https://${language}.wiktionary.org/w/api.php?${params}`);
   if (!response.ok) throw new Error(`Definition request failed: ${response.status}`);
   const data = (await response.json()) as WikiResponse;
-  const extract = Object.values(data.query?.pages ?? {})[0]?.extract;
+  return Object.values(data.query?.pages ?? {})[0]?.extract;
+}
+
+async function resolveTitle(language: Language, word: string): Promise<string | undefined> {
+  const params = new URLSearchParams({
+    action: "query",
+    list: "search",
+    srsearch: word,
+    srlimit: "3",
+    format: "json",
+    origin: "*",
+  });
+  const response = await fetch(`https://${language}.wiktionary.org/w/api.php?${params}`);
+  if (!response.ok) throw new Error(`Definition request failed: ${response.status}`);
+  const data = (await response.json()) as WikiSearchResponse;
+  const target = normalize(word);
+  return data.query?.search
+    ?.map((entry) => entry.title)
+    .find((title) => normalize(title) === target);
+}
+
+export async function fetchDefinition(language: Language, word: string): Promise<DefinitionResult> {
+  const title = language === "de" ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+  let resolvedTitle = title;
+  let extract = await fetchExtract(language, title);
+  if (!extract) {
+    const match = await resolveTitle(language, word);
+    if (match) {
+      resolvedTitle = match;
+      extract = await fetchExtract(language, match);
+    }
+  }
+  const sourceUrl = `https://${language}.wiktionary.org/wiki/${encodeURIComponent(resolvedTitle)}`;
+  const cnrtlUrl =
+    language === "fr"
+      ? `https://www.cnrtl.fr/definition/${encodeURIComponent(resolvedTitle)}`
+      : undefined;
   if (!extract) return { definitions: [], sourceUrl, cnrtlUrl };
   const definitions = parseDefinitions(extract, language);
   return { definitions, sourceUrl, cnrtlUrl };
