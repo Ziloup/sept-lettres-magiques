@@ -16,11 +16,7 @@ describe("hint definition dialog", () => {
           ({
             ok: true,
             json: async () => ({
-              query: {
-                pages: {
-                  1: { extract: "== English ==\n=== Noun ===\n# A round fruit." },
-                },
-              },
+              parse: { wikitext: { "*": "==English==\n===Noun===\n# A round fruit." } },
             }),
           }) as Response,
       ),
