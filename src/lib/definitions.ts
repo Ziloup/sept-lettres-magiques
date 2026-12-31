@@ -344,12 +344,16 @@ async function fetchWikitext(language: Language, title: string): Promise<string 
   return data.parse?.wikitext?.["*"];
 }
 
-async function resolveTitle(language: Language, word: string): Promise<string | undefined> {
+async function resolveTitleCandidates(
+  language: Language,
+  word: string,
+  exclude?: string,
+): Promise<string[]> {
   const params = new URLSearchParams({
     action: "query",
     list: "search",
     srsearch: word,
-    srlimit: "3",
+    srlimit: "5",
     format: "json",
     origin: "*",
   });
@@ -357,9 +361,11 @@ async function resolveTitle(language: Language, word: string): Promise<string | 
   if (!response.ok) throw new Error(`Definition request failed: ${response.status}`);
   const data = (await response.json()) as WikiResponse;
   const target = normalize(word);
-  return data.query?.search
-    ?.map((entry) => entry.title)
-    .find((title) => normalize(title) === target);
+  const skipped = exclude?.toLowerCase();
+  return (data.query?.search ?? [])
+    .map((entry) => entry.title)
+    .filter((title) => title.toLowerCase() !== skipped)
+    .filter((title) => normalize(title) === target);
 }
 
 async function fetchGroups(
@@ -374,11 +380,14 @@ export async function fetchDefinition(language: Language, word: string): Promise
   const title = language === "de" ? word.charAt(0).toUpperCase() + word.slice(1) : word;
   let resolvedTitle = title;
   let groups = await fetchGroups(language, title);
-  if (!groups) {
-    const match = await resolveTitle(language, word);
-    if (match) {
-      resolvedTitle = match;
-      groups = await fetchGroups(language, match);
+  if (!groups || groups.length === 0) {
+    for (const candidate of await resolveTitleCandidates(language, word, title)) {
+      const candidateGroups = await fetchGroups(language, candidate);
+      if (candidateGroups && candidateGroups.length > 0) {
+        resolvedTitle = candidate;
+        groups = candidateGroups;
+        break;
+      }
     }
   }
   const sourceUrl = `https://${language}.wiktionary.org/wiki/${encodeURIComponent(resolvedTitle)}`;

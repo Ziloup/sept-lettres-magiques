@@ -226,6 +226,53 @@ describe("fetchDefinition", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("tries search candidates until one has definitions in the language", async () => {
+    const convWikitext = `== {{langue|conv}} ==
+=== {{S|nom commun|conv}} ===
+# Mot de code radiotéléphonique de l'[[OACI]].
+`;
+    const properWikitext = `== {{langue|fr}} ==
+=== {{S|nom propre|fr}} ===
+'''Écho''' {{fr-inv|e.ko}}
+# Nymphe des montagnes de la mythologie grecque.
+`;
+    const echoWikitext = `== {{langue|fr}} ==
+=== {{S|nom|fr}} ===
+'''écho''' {{pron|eko|fr}} {{m}}
+# Répercussion d'un son qui revient vers son point de départ.
+`;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.searchParams.get("list") === "search") {
+        return jsonResponse({
+          query: {
+            search: [{ title: "Echo" }, { title: "echo" }, { title: "Écho" }, { title: "écho" }],
+          },
+        });
+      }
+      const page = url.searchParams.get("page");
+      if (page === "echo") {
+        return jsonResponse({ parse: { wikitext: { "*": convWikitext } } });
+      }
+      if (page === "Écho") {
+        return jsonResponse({ parse: { wikitext: { "*": properWikitext } } });
+      }
+      return jsonResponse({ parse: { wikitext: { "*": echoWikitext } } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fetchDefinition("fr", "echo");
+
+    expect(result.groups).toEqual([
+      {
+        label: "Nom commun",
+        definitions: ["Répercussion d'un son qui revient vers son point de départ."],
+      },
+    ]);
+    expect(result.sourceUrl).toBe("https://fr.wiktionary.org/wiki/%C3%A9cho");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it("parses English wikitext with a part-of-speech label", async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse({
