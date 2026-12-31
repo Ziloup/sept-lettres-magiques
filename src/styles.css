@@ -239,6 +239,11 @@
   animation: tile-found-pulse 300ms ease-in-out;
 }
 
+.tile-press {
+  background-color: oklch(0.92 0.02 75);
+  animation: tile-press-pulse 6s ease-in-out infinite;
+}
+
 .archive-pangram {
   box-shadow:
     0 0 0 2px var(--accent),
@@ -295,6 +300,18 @@
   }
   50% {
     transform: scale(1.25);
+  }
+}
+
+@keyframes tile-press-pulse {
+  0% {
+    background-color: oklch(0.92 0.02 75);
+  }
+  50% {
+    background-color: #fff;
+  }
+  100% {
+    background-color: oklch(0.72 0.03 75);
   }
 }
 
@@ -529,7 +546,7 @@
 
 @media (max-width: 639px) and (orientation: portrait) {
   .game-wheel-face {
-    width: min(19rem, 78vw, 30dvh);
+    width: min(22rem, 88vw, 38dvh);
   }
 }
 
@@ -539,7 +556,7 @@
   }
 
   .game-wheel-face {
-    width: min(19rem, 78vw, 26dvh);
+    width: min(22rem, 88vw, 28dvh);
   }
 
   .found-words-list {
@@ -638,7 +655,7 @@
   }
 
   .game-wheel-face {
-    width: min(19rem, 48dvh);
+    width: min(22rem, 50dvh);
   }
 }
 
@@ -668,6 +685,7 @@
   .language-screen,
   .tile-reel,
   .tile-found-pulse,
+  .tile-press,
   .pangram-celebration,
   .pangram-letter,
   .pangram-star {
