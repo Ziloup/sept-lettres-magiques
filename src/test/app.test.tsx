@@ -36,7 +36,7 @@ describe("app screen", () => {
     vi.unstubAllGlobals();
   });
 
-  it("records a hint without showing its count in the daily score panel", async () => {
+  it("records hint and definition costs in the daily score panel", async () => {
     render(<Index />);
 
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
@@ -54,6 +54,8 @@ describe("app screen", () => {
     for (const field of Array.from(hintFields.children)) {
       expect(field).toHaveClass("bg-secondary");
     }
+    fireEvent.click(hintDefinitionButton);
+    fireEvent.click(await screen.findByRole("button", { name: "Fermer" }));
 
     const scoresButton = screen.getByRole("button", { name: "Scores du jour" });
     expect(scoresButton).not.toHaveTextContent("Scores du jour");
@@ -64,7 +66,7 @@ describe("app screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
 
     expect(await screen.findByText("Ada")).toBeInTheDocument();
-    expect(screen.queryByText(/1 indice/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/4 indices/)).toBeInTheDocument();
   });
 
   it("reveals one missing hint letter at a time", async () => {

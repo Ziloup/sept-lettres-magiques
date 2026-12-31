@@ -170,7 +170,15 @@ export function LeaderboardPanel({ language, date, foundCount, hintsUsed }: Lead
                     </span>
                   )}
                 </span>
-                <span className="text-right font-bold text-primary">{entry.foundCount}</span>
+                <span className="text-right font-bold text-primary">
+                  {entry.foundCount}
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    ·{" "}
+                    {t(language, entry.hintsUsed === 1 ? "hintOne" : "hintMany", {
+                      count: entry.hintsUsed,
+                    })}
+                  </span>
+                </span>
               </li>
             ))}
           </ol>

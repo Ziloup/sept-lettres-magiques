@@ -564,7 +564,13 @@ export function Index() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => setDefinitionWord({ word: hint.word, showWord: false })}
+                  onClick={() => {
+                    setProgress((current) => ({
+                      ...current,
+                      hintsUsed: current.hintsUsed + 3,
+                    }));
+                    setDefinitionWord({ word: hint.word, showWord: false });
+                  }}
                   aria-label={t(language, "showHintDefinition")}
                   className="flex min-h-12 min-w-12 items-center justify-center rounded-xl bg-secondary px-3 py-2 text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold text-secondary-foreground shadow-sm"
                 >

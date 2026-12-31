@@ -58,5 +58,6 @@ describe("LeaderboardPanel", () => {
       await postResponse;
     });
     expect(await screen.findByText("Ada")).toBeInTheDocument();
+    expect(await screen.findByText(/1 indice/)).toBeInTheDocument();
   });
 });
