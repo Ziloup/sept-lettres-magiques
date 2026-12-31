@@ -219,12 +219,24 @@
 }
 
 .language-screen section,
-.language-screen form {
+.language-screen .game-wheel-actions {
   touch-action: auto;
 }
 
 .tile-reel {
   animation: tile-reel 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.game-wheel-input {
+  min-height: 2rem;
+  font-size: clamp(1.25rem, 6.5vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+
+.tile-found-pulse {
+  animation: tile-found-pulse 300ms ease-in-out;
 }
 
 .archive-pangram {
@@ -273,6 +285,16 @@
   100% {
     opacity: 1;
     transform: translateY(0) rotate(0);
+  }
+}
+
+@keyframes tile-found-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
   }
 }
 
@@ -449,7 +471,7 @@
 
   .game-controls,
   .game-hint,
-  .game-form,
+  .game-wheel-actions,
   .game-message {
     flex-shrink: 0;
   }
@@ -479,20 +501,6 @@
   .game-wheel {
     min-height: 0;
     padding: 0.25rem;
-  }
-
-  .game-form {
-    gap: 0.375rem;
-  }
-
-  .game-form input {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.875rem;
-  }
-
-  .game-form button {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.875rem;
   }
 
   .game-message {
@@ -564,9 +572,8 @@
       "words wheel"
       "controls wheel"
       "hint wheel"
-      "form wheel"
       "message wheel";
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     align-items: start;
     column-gap: 1rem;
     row-gap: 0.5rem;
@@ -617,10 +624,6 @@
     grid-area: hint;
   }
 
-  .game-form {
-    grid-area: form;
-  }
-
   .game-message {
     grid-area: message;
   }
@@ -646,7 +649,6 @@
       "words wheel"
       "controls wheel"
       "hint wheel"
-      "form wheel"
       "message wheel";
   }
 }
@@ -665,6 +667,7 @@
 @media (prefers-reduced-motion: reduce) {
   .language-screen,
   .tile-reel,
+  .tile-found-pulse,
   .pangram-celebration,
   .pangram-letter,
   .pangram-star {

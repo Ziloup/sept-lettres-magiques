@@ -182,9 +182,9 @@ describe("app screen", () => {
 
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
     vi.useFakeTimers();
-    fireEvent.change(screen.getByRole("textbox", { name: "Mot" }), {
-      target: { value: puzzle.pangram },
-    });
+    for (const letter of puzzle.pangram) {
+      fireEvent.keyDown(window, { key: letter });
+    }
     fireEvent.click(screen.getByRole("button", { name: "Valider" }));
 
     const celebration = document.querySelector(".pangram-celebration")!;
@@ -200,6 +200,78 @@ describe("app screen", () => {
       vi.advanceTimersByTime(1000);
     });
     expect(document.querySelector(".pangram-celebration")).not.toBeInTheDocument();
+  });
+
+  it("shows typed letters above the wheel with icon actions and no text field", async () => {
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Mot" })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "a" });
+    fireEvent.keyDown(window, { key: "b" });
+    expect(document.querySelector(".game-wheel-input")).toHaveTextContent("AB");
+
+    const actions = document.querySelector(".game-wheel-actions")!;
+    expect(actions.querySelectorAll("button")).toHaveLength(3);
+    for (const name of ["Mélanger les lettres", "Effacer", "Valider"]) {
+      const button = screen.getByRole("button", { name });
+      expect(actions.contains(button)).toBe(true);
+      expect(button.querySelector("svg")).toBeInTheDocument();
+      expect(button).not.toHaveTextContent(name);
+    }
+  });
+
+  it("lights up wheel letters sequentially when a word is found", async () => {
+    const today = dateKey();
+    const puzzle = puzzleForLanguage(dictionaries["/mots.txt"]!.split("\n"), today, "fr");
+    const word = puzzle.solutions.find((solution) => solution !== puzzle.pangram)!;
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    vi.useFakeTimers();
+    for (const letter of word) {
+      fireEvent.keyDown(window, { key: letter });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+
+    const tiles = Array.from(document.querySelectorAll(".game-wheel-face button"));
+    const lit = () => tiles.filter((tile) => tile.classList.contains("bg-white"));
+    expect(lit()).toHaveLength(1);
+    expect(document.querySelector(".tile-found-pulse")).toBeInTheDocument();
+
+    for (let step = 2; step <= word.length; step++) {
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(lit()).toHaveLength(step);
+    }
+
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(lit()).toHaveLength(0);
+    expect(document.querySelector(".tile-found-pulse")).not.toBeInTheDocument();
+  });
+
+  it("highlights a held tile whitish and turns it bright white after three seconds", async () => {
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    vi.useFakeTimers();
+
+    const tile = document.querySelector(".game-wheel-face button")!;
+    fireEvent.pointerDown(tile);
+    expect(tile.classList.contains("bg-white/70")).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(tile.classList.contains("bg-white")).toBe(true);
+
+    fireEvent.pointerUp(tile);
+    expect(tile.classList.contains("bg-white")).toBe(false);
+    expect(tile.classList.contains("bg-white/70")).toBe(false);
   });
 
   it("arranges the header with consistent icon-only controls", async () => {
