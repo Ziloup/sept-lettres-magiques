@@ -37,7 +37,6 @@ const SWIPE_IGNORE_SELECTOR =
 const PANGRAM_LETTER_STAGGER_MS = 70;
 const PANGRAM_CELEBRATION_MS = 1000;
 const FOUND_LETTER_MS = 300;
-const PRESS_BRIGHT_MS = 3000;
 
 function shuffled(order: number[]) {
   const next = [...order];
@@ -135,14 +134,13 @@ export function Index() {
   const [isShuffling, setIsShuffling] = useState(false);
   const [pangramCelebration, setPangramCelebration] = useState(false);
   const [foundAnim, setFoundAnim] = useState<{ sequence: number[]; step: number } | null>(null);
-  const [press, setPress] = useState<{ tile: number; bright: boolean } | null>(null);
+  const [press, setPress] = useState<number | null>(null);
   const [panel, setPanel] = useState<"archive" | "scores" | null>(null);
   const [definitionWord, setDefinitionWord] = useState<{
     word: string;
     showWord: boolean;
   } | null>(null);
   const shuffleTimer = useRef<number | undefined>(undefined);
-  const pressTimer = useRef<number | undefined>(undefined);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -231,7 +229,6 @@ export function Index() {
   useEffect(
     () => () => {
       if (shuffleTimer.current) window.clearTimeout(shuffleTimer.current);
-      if (pressTimer.current) window.clearTimeout(pressTimer.current);
     },
     [],
   );
@@ -303,31 +300,16 @@ export function Index() {
     setMessage("");
   };
 
-  const pressTile = (tileId: number) => {
-    if (pressTimer.current) window.clearTimeout(pressTimer.current);
-    setPress({ tile: tileId, bright: false });
-    pressTimer.current = window.setTimeout(() => {
-      setPress((current) =>
-        current && current.tile === tileId ? { tile: tileId, bright: true } : current,
-      );
-    }, PRESS_BRIGHT_MS);
-  };
+  const pressTile = (tileId: number) => setPress(tileId);
 
-  const releasePress = () => {
-    if (pressTimer.current) window.clearTimeout(pressTimer.current);
-    setPress(null);
-  };
+  const releasePress = () => setPress(null);
 
   const tileVisual = (tileId: number) => {
     const lit =
       foundAnim !== null && foundAnim.sequence.slice(0, foundAnim.step + 1).includes(tileId);
     const pulsing = foundAnim !== null && foundAnim.sequence[foundAnim.step] === tileId;
-    const pressed = press?.tile === tileId;
-    return {
-      active: lit || pressed,
-      bright: lit || (pressed && press.bright),
-      pulsing,
-    };
+    const pressed = press === tileId;
+    return { active: lit || pressed, lit, pressed, pulsing };
   };
   const centerVisual = tileVisual(0);
 
@@ -665,11 +647,11 @@ export function Index() {
               </div>
             )}
 
-            <div className="game-wheel flex w-full flex-1 flex-col items-center justify-center gap-2 py-3">
+            <div className="game-wheel flex w-full flex-1 flex-col items-center justify-end gap-2 py-3">
               <div className="game-wheel-input" aria-live="polite">
                 {input ? input.toUpperCase() : "\u00a0"}
               </div>
-              <div className="game-wheel-face relative aspect-square w-[min(19rem,78vw,42dvh)] touch-manipulation select-none">
+              <div className="game-wheel-face relative aspect-square w-[min(22rem,88vw,48dvh)] touch-manipulation select-none">
                 <ProgressRing total={puzzle.solutions.length} found={found.length} />
                 {order.map((tileIndex, index) => {
                   const tile = puzzle.outer[tileIndex];
@@ -694,10 +676,10 @@ export function Index() {
                         style={{ animationDelay: `${index * 35}ms` }}
                         className={
                           "h-full w-full rounded-full text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold uppercase shadow transition-transform duration-300 hover:scale-105 " +
-                          (visual.bright
+                          (visual.lit
                             ? "bg-white text-black"
-                            : visual.active
-                              ? "bg-white/70 text-black"
+                            : visual.pressed
+                              ? "tile-press text-black"
                               : "bg-secondary text-secondary-foreground") +
                           (visual.pulsing ? " tile-found-pulse" : "") +
                           (visual.active ? "" : " disabled:opacity-40 disabled:hover:scale-100") +
@@ -720,10 +702,10 @@ export function Index() {
                     onPointerCancel={releasePress}
                     className={
                       "h-full w-full rounded-full text-[clamp(1.75rem,8vw,2.25rem)] font-bold uppercase shadow-lg transition-transform duration-300 " +
-                      (centerVisual.bright
+                      (centerVisual.lit
                         ? "bg-white text-black"
-                        : centerVisual.active
-                          ? "bg-white/70 text-black"
+                        : centerVisual.pressed
+                          ? "tile-press text-black"
                           : "bg-primary text-primary-foreground") +
                       (centerVisual.pulsing ? " tile-found-pulse" : "") +
                       (centerVisual.active ? "" : " disabled:opacity-60")

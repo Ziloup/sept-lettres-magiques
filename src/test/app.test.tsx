@@ -252,24 +252,18 @@ describe("app screen", () => {
     expect(document.querySelector(".tile-found-pulse")).not.toBeInTheDocument();
   });
 
-  it("highlights a held tile whitish and turns it bright white after three seconds", async () => {
+  it("pulses a held tile with a smooth white glow", async () => {
     render(<Index />);
 
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
-    vi.useFakeTimers();
 
     const tile = document.querySelector(".game-wheel-face button")!;
     fireEvent.pointerDown(tile);
-    expect(tile.classList.contains("bg-white/70")).toBe(true);
-
-    act(() => {
-      vi.advanceTimersByTime(3000);
-    });
-    expect(tile.classList.contains("bg-white")).toBe(true);
+    expect(tile.classList.contains("tile-press")).toBe(true);
+    expect(tile.classList.contains("text-black")).toBe(true);
 
     fireEvent.pointerUp(tile);
-    expect(tile.classList.contains("bg-white")).toBe(false);
-    expect(tile.classList.contains("bg-white/70")).toBe(false);
+    expect(tile.classList.contains("tile-press")).toBe(false);
   });
 
   it("arranges the header with consistent icon-only controls", async () => {
