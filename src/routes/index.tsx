@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Archive, Check, Delete, Moon, Shuffle, Sun, Users, X } from "lucide-react";
+import { Archive, Check, Delete, Lightbulb, Moon, Shuffle, Sun, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArchivePanel } from "@/components/ArchivePanel";
 import { DefinitionDialog } from "@/components/DefinitionDialog";
@@ -313,6 +313,24 @@ export function Index() {
   };
   const centerVisual = tileVisual(0);
 
+  const showHint = () => {
+    if (hint) {
+      setHint(null);
+      setHintLetterCount(0);
+      return;
+    }
+    const nextHint = hintFor(puzzle.solutions, found, hintN);
+    setHint(nextHint);
+    setHintLetterCount(nextHint?.prefix.length ?? 0);
+    if (nextHint) {
+      setProgress((current) => ({
+        ...current,
+        hintsUsed: current.hintsUsed + 1,
+      }));
+    }
+    setHintN(hintN + 1);
+  };
+
   const tap = (tileIndex: number) => {
     const tile = tiles[tileIndex];
     if (!tile) return;
@@ -571,42 +589,17 @@ export function Index() {
 
             <div className="game-controls flex w-full items-center justify-between gap-2">
               {!revealed ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (hint) {
-                        setHint(null);
-                        setHintLetterCount(0);
-                        return;
-                      }
-                      const nextHint = hintFor(puzzle.solutions, found, hintN);
-                      setHint(nextHint);
-                      setHintLetterCount(nextHint?.prefix.length ?? 0);
-                      if (nextHint) {
-                        setProgress((current) => ({
-                          ...current,
-                          hintsUsed: current.hintsUsed + 1,
-                        }));
-                      }
-                      setHintN(hintN + 1);
-                    }}
-                    className="rounded-full border px-4 py-2 text-sm font-semibold text-foreground"
-                  >
-                    {t(language, "hint")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!window.confirm(t(language, "confirmReveal"))) return;
-                      setProgress((current) => ({ ...current, revealed: true }));
-                      setShowAll(true);
-                    }}
-                    className="text-sm text-muted-foreground underline"
-                  >
-                    {t(language, "reveal")}
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm(t(language, "confirmReveal"))) return;
+                    setProgress((current) => ({ ...current, revealed: true }));
+                    setShowAll(true);
+                  }}
+                  className="ml-auto text-sm text-muted-foreground underline"
+                >
+                  {t(language, "reveal")}
+                </button>
               ) : (
                 <p className="text-sm text-muted-foreground">
                   {t(language, "superWord", { word: puzzle.pangram.toUpperCase() })} —{" "}
@@ -720,14 +713,22 @@ export function Index() {
                     {puzzle.center}
                   </button>
                 </div>
-              </div>
-              <div className="game-wheel-actions flex items-center justify-center gap-6">
+                {!revealed && (
+                  <button
+                    type="button"
+                    onClick={showHint}
+                    aria-label={t(language, "hint")}
+                    className="absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-full border bg-card text-foreground"
+                  >
+                    <Lightbulb className="h-5 w-5" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={shuffle}
                   disabled={isShuffling}
                   aria-label={t(language, "shuffle")}
-                  className="flex h-12 w-12 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
+                  className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
                 >
                   <Shuffle className="h-5 w-5" />
                 </button>
@@ -736,7 +737,7 @@ export function Index() {
                   onClick={deleteLast}
                   disabled={revealed}
                   aria-label={t(language, "clear")}
-                  className="flex h-12 w-12 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
+                  className="absolute bottom-0 left-0 flex h-10 w-10 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
                 >
                   <Delete className="h-5 w-5" />
                 </button>
@@ -745,7 +746,7 @@ export function Index() {
                   onClick={submit}
                   disabled={revealed}
                   aria-label={t(language, "submit")}
-                  className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
+                  className="absolute bottom-0 right-0 flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
                 >
                   <Check className="h-5 w-5" />
                 </button>

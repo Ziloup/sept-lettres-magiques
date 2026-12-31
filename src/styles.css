@@ -218,8 +218,7 @@
   touch-action: pan-y;
 }
 
-.language-screen section,
-.language-screen .game-wheel-actions {
+.language-screen section {
   touch-action: auto;
 }
 
@@ -488,7 +487,6 @@
 
   .game-controls,
   .game-hint,
-  .game-wheel-actions,
   .game-message {
     flex-shrink: 0;
   }
