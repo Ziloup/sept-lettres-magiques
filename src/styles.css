@@ -548,7 +548,7 @@
 
 @media (max-width: 639px) and (orientation: portrait) {
   .game-wheel-face {
-    width: min(22rem, 88vw, 38dvh);
+    width: min(21rem, 84vw, 38dvh);
   }
 }
 
@@ -558,7 +558,7 @@
   }
 
   .game-wheel-face {
-    width: min(22rem, 88vw, 28dvh);
+    width: min(21rem, 84vw, 28dvh);
   }
 
   .found-words-list {
@@ -657,7 +657,7 @@
   }
 
   .game-wheel-face {
-    width: min(22rem, 50dvh);
+    width: min(21rem, 50dvh);
   }
 }
 

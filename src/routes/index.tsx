@@ -685,13 +685,7 @@ export function Index() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setProgress((current) => ({
-                      ...current,
-                      hintsUsed: current.hintsUsed + 3,
-                    }));
-                    setDefinitionWord({ word: hint.word, showWord: false });
-                  }}
+                  onClick={() => setDefinitionWord({ word: hint.word, showWord: false })}
                   aria-label={t(language, "showHintDefinition")}
                   className="flex min-h-12 min-w-12 items-center justify-center rounded-xl bg-secondary px-3 py-2 text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold text-secondary-foreground shadow-sm"
                 >
@@ -704,7 +698,7 @@ export function Index() {
               <div className="game-wheel-input" aria-live="polite">
                 {input ? input.toUpperCase() : "\u00a0"}
               </div>
-              <div className="game-wheel-face relative my-5 aspect-square w-[min(22rem,88vw,48dvh)] touch-manipulation select-none">
+              <div className="game-wheel-face relative my-6 aspect-square w-[min(21rem,84vw,48dvh)] touch-manipulation select-none">
                 <ProgressRing
                   total={puzzle.solutions.length}
                   found={ringTour ? ringTour.target : found.length}
@@ -776,7 +770,7 @@ export function Index() {
                     type="button"
                     onClick={showHint}
                     aria-label={t(language, "hint")}
-                    className="absolute -left-4 -top-5 flex h-14 w-14 items-center justify-center rounded-full border bg-card text-foreground"
+                    className="absolute -left-6 -top-6 flex h-14 w-14 items-center justify-center rounded-full border bg-card text-foreground"
                   >
                     <Lightbulb className="h-6 w-6" />
                   </button>
@@ -786,7 +780,7 @@ export function Index() {
                   onClick={shuffle}
                   disabled={isShuffling}
                   aria-label={t(language, "shuffle")}
-                  className="absolute -right-4 -top-5 flex h-14 w-14 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
+                  className="absolute -right-6 -top-6 flex h-14 w-14 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
                 >
                   <Shuffle className="h-6 w-6" />
                 </button>
@@ -795,7 +789,7 @@ export function Index() {
                   onClick={deleteLast}
                   disabled={revealed}
                   aria-label={t(language, "clear")}
-                  className="absolute -bottom-5 -left-4 flex h-14 w-14 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
+                  className="absolute -bottom-6 -left-6 flex h-14 w-14 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
                 >
                   <Delete className="h-6 w-6" />
                 </button>
@@ -804,7 +798,7 @@ export function Index() {
                   onClick={submit}
                   disabled={revealed}
                   aria-label={t(language, "submit")}
-                  className="absolute -bottom-5 -right-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
+                  className="absolute -bottom-6 -right-6 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
                 >
                   <Check className="h-6 w-6" />
                 </button>

@@ -36,7 +36,7 @@ describe("app screen", () => {
     vi.unstubAllGlobals();
   });
 
-  it("records hint and definition costs in the daily score panel", async () => {
+  it("counts one index per opened hint without stacking", async () => {
     render(<Index />);
 
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
@@ -54,6 +54,7 @@ describe("app screen", () => {
     for (const field of Array.from(hintFields.children)) {
       expect(field).toHaveClass("bg-secondary");
     }
+    fireEvent.click(screen.getByRole("button", { name: "Révéler la prochaine lettre" }));
     fireEvent.click(hintDefinitionButton);
     fireEvent.click(await screen.findByRole("button", { name: "Fermer" }));
 
@@ -66,7 +67,7 @@ describe("app screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
 
     expect(await screen.findByText("Ada")).toBeInTheDocument();
-    expect(await screen.findByText(/4 indices/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 indice/)).toBeInTheDocument();
   });
 
   it("reveals one missing hint letter at a time", async () => {
@@ -214,11 +215,12 @@ describe("app screen", () => {
 
     expect(document.querySelector(".game-wheel-actions")).not.toBeInTheDocument();
     const face = document.querySelector(".game-wheel-face")!;
+    expect(face).toHaveClass("my-6");
     const corners: [string, string, string][] = [
-      ["💡 Indice", "-left-4", "-top-5"],
-      ["Mélanger les lettres", "-right-4", "-top-5"],
-      ["Effacer", "-bottom-5", "-left-4"],
-      ["Valider", "-bottom-5", "-right-4"],
+      ["💡 Indice", "-left-6", "-top-6"],
+      ["Mélanger les lettres", "-right-6", "-top-6"],
+      ["Effacer", "-bottom-6", "-left-6"],
+      ["Valider", "-bottom-6", "-right-6"],
     ];
     for (const [name, first, second] of corners) {
       const button = screen.getByRole("button", { name });

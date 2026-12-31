@@ -65,7 +65,7 @@ export async function listDailyScores(language: string, date: string) {
      from daily_scores s
      join players p on p.id = s.player_id
      where s.language = $1 and s.puzzle_date = $2
-     order by (s.found_count * 3 - s.hints_used) desc, s.hints_used asc, p.display_name asc`,
+     order by s.found_count desc, s.hints_used asc, p.display_name asc`,
     [language, date],
   );
   return result.rows.map(mapRow);
