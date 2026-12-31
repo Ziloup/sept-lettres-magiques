@@ -215,16 +215,16 @@ describe("app screen", () => {
     expect(document.querySelector(".game-wheel-actions")).not.toBeInTheDocument();
     const face = document.querySelector(".game-wheel-face")!;
     const corners: [string, string, string][] = [
-      ["💡 Indice", "left-0", "top-0"],
-      ["Mélanger les lettres", "right-0", "top-0"],
-      ["Effacer", "bottom-0", "left-0"],
-      ["Valider", "bottom-0", "right-0"],
+      ["💡 Indice", "-left-4", "-top-5"],
+      ["Mélanger les lettres", "-right-4", "-top-5"],
+      ["Effacer", "-bottom-5", "-left-4"],
+      ["Valider", "-bottom-5", "-right-4"],
     ];
     for (const [name, first, second] of corners) {
       const button = screen.getByRole("button", { name });
       expect(face.contains(button)).toBe(true);
-      expect(button).toHaveClass("absolute", first, second);
-      expect(button.querySelector("svg")).toBeInTheDocument();
+      expect(button).toHaveClass("absolute", first, second, "h-14", "w-14");
+      expect(button.querySelector("svg")).toHaveClass("h-6", "w-6");
       expect(button).not.toHaveTextContent(name);
     }
   });

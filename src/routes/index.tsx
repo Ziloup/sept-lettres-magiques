@@ -650,7 +650,7 @@ export function Index() {
               <div className="game-wheel-input" aria-live="polite">
                 {input ? input.toUpperCase() : "\u00a0"}
               </div>
-              <div className="game-wheel-face relative aspect-square w-[min(22rem,88vw,48dvh)] touch-manipulation select-none">
+              <div className="game-wheel-face relative my-5 aspect-square w-[min(22rem,88vw,48dvh)] touch-manipulation select-none">
                 <ProgressRing total={puzzle.solutions.length} found={found.length} />
                 {order.map((tileIndex, index) => {
                   const tile = puzzle.outer[tileIndex];
@@ -718,9 +718,9 @@ export function Index() {
                     type="button"
                     onClick={showHint}
                     aria-label={t(language, "hint")}
-                    className="absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-full border bg-card text-foreground"
+                    className="absolute -left-4 -top-5 flex h-14 w-14 items-center justify-center rounded-full border bg-card text-foreground"
                   >
-                    <Lightbulb className="h-5 w-5" />
+                    <Lightbulb className="h-6 w-6" />
                   </button>
                 )}
                 <button
@@ -728,27 +728,27 @@ export function Index() {
                   onClick={shuffle}
                   disabled={isShuffling}
                   aria-label={t(language, "shuffle")}
-                  className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
+                  className="absolute -right-4 -top-5 flex h-14 w-14 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
                 >
-                  <Shuffle className="h-5 w-5" />
+                  <Shuffle className="h-6 w-6" />
                 </button>
                 <button
                   type="button"
                   onClick={deleteLast}
                   disabled={revealed}
                   aria-label={t(language, "clear")}
-                  className="absolute bottom-0 left-0 flex h-10 w-10 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
+                  className="absolute -bottom-5 -left-4 flex h-14 w-14 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
                 >
-                  <Delete className="h-5 w-5" />
+                  <Delete className="h-6 w-6" />
                 </button>
                 <button
                   type="button"
                   onClick={submit}
                   disabled={revealed}
                   aria-label={t(language, "submit")}
-                  className="absolute bottom-0 right-0 flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
+                  className="absolute -bottom-5 -right-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
                 >
-                  <Check className="h-5 w-5" />
+                  <Check className="h-6 w-6" />
                 </button>
               </div>
             </div>
