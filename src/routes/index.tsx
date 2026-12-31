@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Archive, Moon, Shuffle, Sun, Users, X } from "lucide-react";
+import { Archive, Check, Delete, Moon, Shuffle, Sun, Users, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArchivePanel } from "@/components/ArchivePanel";
 import { DefinitionDialog } from "@/components/DefinitionDialog";
@@ -36,6 +36,8 @@ const SWIPE_IGNORE_SELECTOR =
   "button, input, textarea, select, a, section, form, [role='button'], [role='dialog'], [data-no-swipe]";
 const PANGRAM_LETTER_STAGGER_MS = 70;
 const PANGRAM_CELEBRATION_MS = 1000;
+const FOUND_LETTER_MS = 300;
+const PRESS_BRIGHT_MS = 3000;
 
 function shuffled(order: number[]) {
   const next = [...order];
@@ -132,12 +134,15 @@ export function Index() {
   const [shuffleKey, setShuffleKey] = useState(0);
   const [isShuffling, setIsShuffling] = useState(false);
   const [pangramCelebration, setPangramCelebration] = useState(false);
+  const [foundAnim, setFoundAnim] = useState<{ sequence: number[]; step: number } | null>(null);
+  const [press, setPress] = useState<{ tile: number; bright: boolean } | null>(null);
   const [panel, setPanel] = useState<"archive" | "scores" | null>(null);
   const [definitionWord, setDefinitionWord] = useState<{
     word: string;
     showWord: boolean;
   } | null>(null);
   const shuffleTimer = useRef<number | undefined>(undefined);
+  const pressTimer = useRef<number | undefined>(undefined);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -179,6 +184,8 @@ export function Index() {
     setOrder(INITIAL_ORDER);
     setIsShuffling(false);
     setPangramCelebration(false);
+    setFoundAnim(null);
+    setPress(null);
     setPanel(null);
     setDefinitionWord(null);
 
@@ -209,9 +216,22 @@ export function Index() {
     return () => window.clearTimeout(timer);
   }, [pangramCelebration]);
 
+  useEffect(() => {
+    if (!foundAnim) return;
+    const timer = window.setTimeout(() => {
+      setFoundAnim((current) => {
+        if (!current) return null;
+        if (current.step + 1 >= current.sequence.length) return null;
+        return { ...current, step: current.step + 1 };
+      });
+    }, FOUND_LETTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [foundAnim]);
+
   useEffect(
     () => () => {
       if (shuffleTimer.current) window.clearTimeout(shuffleTimer.current);
+      if (pressTimer.current) window.clearTimeout(pressTimer.current);
     },
     [],
   );
@@ -239,10 +259,22 @@ export function Index() {
         .toUpperCase()
     : "";
 
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     if (!puzzle || revealed) return;
     const word = normalizeWord(input, language);
+    let sequence: number[] = [];
+    if (tapped && picks.length === word.length) {
+      sequence = [...picks];
+    } else {
+      const remaining = tiles.map((_, index) => index);
+      for (const letter of word) {
+        const position = remaining.findIndex((tileIndex) => tiles[tileIndex] === letter);
+        if (position >= 0) {
+          sequence.push(remaining[position]!);
+          remaining.splice(position, 1);
+        }
+      }
+    }
     setInput("");
     setPicks([]);
     setBad(true);
@@ -259,10 +291,45 @@ export function Index() {
       setHintLetterCount(0);
     }
     setProgress((current) => ({ ...current, found: [word, ...current.found] }));
+    if (sequence.length > 0) setFoundAnim({ sequence, step: 0 });
     const isPangram = word === puzzle.pangram;
     if (isPangram) setPangramCelebration(true);
     setMessage(t(language, isPangram ? "superWordFound" : "bravo"));
   };
+
+  const deleteLast = () => {
+    setInput((current) => current.slice(0, -1));
+    setPicks((current) => current.slice(0, -1));
+    setMessage("");
+  };
+
+  const pressTile = (tileId: number) => {
+    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+    setPress({ tile: tileId, bright: false });
+    pressTimer.current = window.setTimeout(() => {
+      setPress((current) =>
+        current && current.tile === tileId ? { tile: tileId, bright: true } : current,
+      );
+    }, PRESS_BRIGHT_MS);
+  };
+
+  const releasePress = () => {
+    if (pressTimer.current) window.clearTimeout(pressTimer.current);
+    setPress(null);
+  };
+
+  const tileVisual = (tileId: number) => {
+    const lit =
+      foundAnim !== null && foundAnim.sequence.slice(0, foundAnim.step + 1).includes(tileId);
+    const pulsing = foundAnim !== null && foundAnim.sequence[foundAnim.step] === tileId;
+    const pressed = press?.tile === tileId;
+    return {
+      active: lit || pressed,
+      bright: lit || (pressed && press.bright),
+      pulsing,
+    };
+  };
+  const centerVisual = tileVisual(0);
 
   const tap = (tileIndex: number) => {
     const tile = tiles[tileIndex];
@@ -279,6 +346,31 @@ export function Index() {
     setShuffleKey((current) => current + 1);
     shuffleTimer.current = window.setTimeout(() => setIsShuffling(false), 700);
   };
+
+  const actionsRef = useRef({ submit, deleteLast });
+  useEffect(() => {
+    actionsRef.current = { submit, deleteLast };
+  });
+
+  useEffect(() => {
+    if (!puzzle || revealed || definitionWord || panel) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("input, textarea, select")) return;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        actionsRef.current.submit();
+      } else if (event.key === "Backspace") {
+        event.preventDefault();
+        actionsRef.current.deleteLast();
+      } else if (event.key.length === 1 && /\p{L}/u.test(event.key)) {
+        setInput((current) => current + event.key);
+        setMessage("");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [puzzle, revealed, definitionWord, panel]);
 
   const renderWord = (word: string) => {
     if (!puzzle) return null;
@@ -573,12 +665,17 @@ export function Index() {
               </div>
             )}
 
-            <div className="game-wheel flex w-full flex-1 items-center justify-center py-3">
+            <div className="game-wheel flex w-full flex-1 flex-col items-center justify-center gap-2 py-3">
+              <div className="game-wheel-input" aria-live="polite">
+                {input ? input.toUpperCase() : "\u00a0"}
+              </div>
               <div className="game-wheel-face relative aspect-square w-[min(19rem,78vw,42dvh)] touch-manipulation select-none">
                 <ProgressRing total={puzzle.solutions.length} found={found.length} />
                 {order.map((tileIndex, index) => {
                   const tile = puzzle.outer[tileIndex];
                   if (!tile) return null;
+                  const tileId = tileIndex + 1;
+                  const visual = tileVisual(tileId);
                   return (
                     <div
                       key={tileIndex}
@@ -588,12 +685,24 @@ export function Index() {
                       <button
                         key={`${tileIndex}-${shuffleKey}`}
                         type="button"
-                        disabled={used[tileIndex + 1] || isShuffling}
-                        onClick={() => tap(tileIndex + 1)}
+                        disabled={used[tileId] || isShuffling}
+                        onClick={() => tap(tileId)}
+                        onPointerDown={() => pressTile(tileId)}
+                        onPointerUp={releasePress}
+                        onPointerLeave={releasePress}
+                        onPointerCancel={releasePress}
                         style={{ animationDelay: `${index * 35}ms` }}
-                        className={`h-full w-full rounded-full bg-secondary text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold uppercase text-secondary-foreground shadow transition-transform duration-300 hover:scale-105 disabled:opacity-40 disabled:hover:scale-100 ${
-                          isShuffling ? "tile-reel" : ""
-                        }`}
+                        className={
+                          "h-full w-full rounded-full text-[clamp(1.25rem,6.5vw,1.75rem)] font-bold uppercase shadow transition-transform duration-300 hover:scale-105 " +
+                          (visual.bright
+                            ? "bg-white text-black"
+                            : visual.active
+                              ? "bg-white/70 text-black"
+                              : "bg-secondary text-secondary-foreground") +
+                          (visual.pulsing ? " tile-found-pulse" : "") +
+                          (visual.active ? "" : " disabled:opacity-40 disabled:hover:scale-100") +
+                          (isShuffling ? " tile-reel" : "")
+                        }
                       >
                         {tile}
                       </button>
@@ -605,58 +714,55 @@ export function Index() {
                     type="button"
                     disabled={used[0] || isShuffling}
                     onClick={() => tap(0)}
-                    className="h-full w-full rounded-full bg-primary text-[clamp(1.75rem,8vw,2.25rem)] font-bold uppercase text-primary-foreground shadow-lg disabled:opacity-60"
+                    onPointerDown={() => pressTile(0)}
+                    onPointerUp={releasePress}
+                    onPointerLeave={releasePress}
+                    onPointerCancel={releasePress}
+                    className={
+                      "h-full w-full rounded-full text-[clamp(1.75rem,8vw,2.25rem)] font-bold uppercase shadow-lg transition-transform duration-300 " +
+                      (centerVisual.bright
+                        ? "bg-white text-black"
+                        : centerVisual.active
+                          ? "bg-white/70 text-black"
+                          : "bg-primary text-primary-foreground") +
+                      (centerVisual.pulsing ? " tile-found-pulse" : "") +
+                      (centerVisual.active ? "" : " disabled:opacity-60")
+                    }
                   >
                     {puzzle.center}
                   </button>
                 </div>
               </div>
+              <div className="game-wheel-actions flex items-center justify-center gap-6">
+                <button
+                  type="button"
+                  onClick={shuffle}
+                  disabled={isShuffling}
+                  aria-label={t(language, "shuffle")}
+                  className="flex h-12 w-12 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
+                >
+                  <Shuffle className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={deleteLast}
+                  disabled={revealed}
+                  aria-label={t(language, "clear")}
+                  className="flex h-12 w-12 items-center justify-center rounded-full border bg-card text-foreground disabled:opacity-50"
+                >
+                  <Delete className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={submit}
+                  disabled={revealed}
+                  aria-label={t(language, "submit")}
+                  className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
+                >
+                  <Check className="h-5 w-5" />
+                </button>
+              </div>
             </div>
-
-            <form onSubmit={submit} className="game-form flex w-full gap-2">
-              <button
-                type="button"
-                onClick={shuffle}
-                disabled={isShuffling}
-                aria-label={t(language, "shuffle")}
-                className="flex shrink-0 items-center justify-center rounded-full border bg-card px-3 text-foreground disabled:opacity-50"
-              >
-                <Shuffle className="h-5 w-5" />
-              </button>
-              <input
-                value={input}
-                onChange={(event) => {
-                  setInput(event.target.value);
-                  setMessage("");
-                }}
-                disabled={revealed}
-                placeholder={t(language, "inputPlaceholder")}
-                aria-label={t(language, "wordLabel")}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                className="min-w-0 flex-1 rounded-full border bg-background px-4 py-3 text-base uppercase tracking-widest text-foreground"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setInput(input.slice(0, -1));
-                  setPicks(picks.slice(0, -1));
-                }}
-                aria-label={t(language, "clear")}
-                className="rounded-full border px-4 py-3"
-              >
-                ⌫
-              </button>
-              <button
-                type="submit"
-                disabled={revealed}
-                className="rounded-full bg-primary px-4 py-3 font-semibold text-primary-foreground sm:px-5"
-              >
-                {t(language, "submit")}
-              </button>
-            </form>
             {message ? (
               <p
                 role="status"
