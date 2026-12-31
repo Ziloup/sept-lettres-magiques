@@ -202,7 +202,7 @@ describe("app screen", () => {
     expect(document.querySelector(".pangram-celebration")).not.toBeInTheDocument();
   });
 
-  it("shows typed letters above the wheel with icon actions and no text field", async () => {
+  it("shows typed letters above the wheel with corner icon actions and no text field", async () => {
     render(<Index />);
 
     expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
@@ -212,11 +212,18 @@ describe("app screen", () => {
     fireEvent.keyDown(window, { key: "b" });
     expect(document.querySelector(".game-wheel-input")).toHaveTextContent("AB");
 
-    const actions = document.querySelector(".game-wheel-actions")!;
-    expect(actions.querySelectorAll("button")).toHaveLength(3);
-    for (const name of ["Mélanger les lettres", "Effacer", "Valider"]) {
+    expect(document.querySelector(".game-wheel-actions")).not.toBeInTheDocument();
+    const face = document.querySelector(".game-wheel-face")!;
+    const corners: [string, string, string][] = [
+      ["💡 Indice", "left-0", "top-0"],
+      ["Mélanger les lettres", "right-0", "top-0"],
+      ["Effacer", "bottom-0", "left-0"],
+      ["Valider", "bottom-0", "right-0"],
+    ];
+    for (const [name, first, second] of corners) {
       const button = screen.getByRole("button", { name });
-      expect(actions.contains(button)).toBe(true);
+      expect(face.contains(button)).toBe(true);
+      expect(button).toHaveClass("absolute", first, second);
       expect(button.querySelector("svg")).toBeInTheDocument();
       expect(button).not.toHaveTextContent(name);
     }
