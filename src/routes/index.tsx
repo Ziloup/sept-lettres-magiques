@@ -37,6 +37,10 @@ const SWIPE_IGNORE_SELECTOR =
 const PANGRAM_LETTER_STAGGER_MS = 70;
 const PANGRAM_CELEBRATION_MS = 1000;
 const FOUND_LETTER_MS = 300;
+const RING_TOUR_MAX_STEP_MS = 100;
+const RING_TOUR_DURATION_MS = 900;
+
+type RingTour = { target: number; step: number };
 
 function shuffled(order: number[]) {
   const next = [...order];
@@ -82,7 +86,15 @@ function PangramWord({ word }: { word: string }) {
   );
 }
 
-function ProgressRing({ total, found }: { total: number; found: number }) {
+function ProgressRing({
+  total,
+  found,
+  highlight,
+}: {
+  total: number;
+  found: number;
+  highlight: number | null;
+}) {
   const segments = Math.max(total, 1);
   return (
     <svg
@@ -106,6 +118,18 @@ function ProgressRing({ total, found }: { total: number; found: number }) {
           />
         );
       })}
+      {highlight !== null && highlight >= 0 && highlight < segments && (
+        <path
+          key="ring-tour-highlight"
+          d={ringSegment(highlight, segments)}
+          fill="none"
+          stroke="oklch(1 0 0)"
+          strokeOpacity={1}
+          strokeWidth="3"
+          strokeLinecap="round"
+          className="progress-segment-tour"
+        />
+      )}
     </svg>
   );
 }
@@ -134,6 +158,7 @@ export function Index() {
   const [isShuffling, setIsShuffling] = useState(false);
   const [pangramCelebration, setPangramCelebration] = useState(false);
   const [foundAnim, setFoundAnim] = useState<{ sequence: number[]; step: number } | null>(null);
+  const [ringTour, setRingTour] = useState<RingTour | null>(null);
   const [press, setPress] = useState<number | null>(null);
   const [panel, setPanel] = useState<"archive" | "scores" | null>(null);
   const [definitionWord, setDefinitionWord] = useState<{
@@ -183,6 +208,7 @@ export function Index() {
     setIsShuffling(false);
     setPangramCelebration(false);
     setFoundAnim(null);
+    setRingTour(null);
     setPress(null);
     setPanel(null);
     setDefinitionWord(null);
@@ -225,6 +251,29 @@ export function Index() {
     }, FOUND_LETTER_MS);
     return () => window.clearTimeout(timer);
   }, [foundAnim]);
+
+  useEffect(() => {
+    if (!ringTour) return;
+    if (ringTour.step < 0) {
+      if (foundAnim) return;
+      setRingTour((current) =>
+        current && current.step < 0 && !foundAnim ? { ...current, step: 0 } : current,
+      );
+      return;
+    }
+    const stepDuration = Math.min(
+      RING_TOUR_MAX_STEP_MS,
+      RING_TOUR_DURATION_MS / (ringTour.target + 1),
+    );
+    const timer = window.setTimeout(() => {
+      setRingTour((current) => {
+        if (!current || current.step < 0) return current;
+        if (current.step >= current.target) return null;
+        return { ...current, step: current.step + 1 };
+      });
+    }, stepDuration);
+    return () => window.clearTimeout(timer);
+  }, [foundAnim, ringTour]);
 
   useEffect(
     () => () => {
@@ -287,8 +336,13 @@ export function Index() {
       setHint(null);
       setHintLetterCount(0);
     }
+    const previousCount = found.length;
     setProgress((current) => ({ ...current, found: [word, ...current.found] }));
-    if (sequence.length > 0) setFoundAnim({ sequence, step: 0 });
+    setFoundAnim(sequence.length > 0 ? { sequence, step: 0 } : null);
+    setRingTour({
+      target: previousCount,
+      step: sequence.length > 0 ? -1 : 0,
+    });
     const isPangram = word === puzzle.pangram;
     if (isPangram) setPangramCelebration(true);
     setMessage(t(language, isPangram ? "superWordFound" : "bravo"));
@@ -651,7 +705,11 @@ export function Index() {
                 {input ? input.toUpperCase() : "\u00a0"}
               </div>
               <div className="game-wheel-face relative my-5 aspect-square w-[min(22rem,88vw,48dvh)] touch-manipulation select-none">
-                <ProgressRing total={puzzle.solutions.length} found={found.length} />
+                <ProgressRing
+                  total={puzzle.solutions.length}
+                  found={ringTour ? ringTour.target : found.length}
+                  highlight={ringTour && ringTour.step >= 0 ? ringTour.step : null}
+                />
                 {order.map((tileIndex, index) => {
                   const tile = puzzle.outer[tileIndex];
                   if (!tile) return null;
