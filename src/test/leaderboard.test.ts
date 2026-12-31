@@ -14,7 +14,7 @@ describe("daily leaderboard", () => {
     expect(getDailyEntries("fr", "2026-12-22")[0]?.foundCount).toBe(9);
   });
 
-  it("ranks players by words minus indices divided by three", () => {
+  it("ranks players by most words while retaining their index count", () => {
     localStorage.setItem("roue:player:v1", "player-1");
     setPlayerName("Ada");
     saveDailyScore({
@@ -35,9 +35,10 @@ describe("daily leaderboard", () => {
     });
 
     expect(getDailyEntries("fr", "2026-12-23").map((entry) => entry.name)).toEqual([
-      "Grace",
       "Ada",
+      "Grace",
     ]);
+    expect(getDailyEntries("fr", "2026-12-23")[0]?.hintsUsed).toBe(6);
   });
 
   it("updates the same player instead of duplicating them", () => {
