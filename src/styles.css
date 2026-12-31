@@ -213,6 +213,10 @@
   filter: drop-shadow(0 0 2px var(--accent));
 }
 
+.progress-segment-tour {
+  filter: drop-shadow(0 0 4px oklch(1 0 0));
+}
+
 .language-screen {
   animation: language-swipe 320ms ease-out both;
   touch-action: pan-y;

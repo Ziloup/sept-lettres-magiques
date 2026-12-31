@@ -261,6 +261,57 @@ describe("app screen", () => {
     expect(document.querySelector(".tile-found-pulse")).not.toBeInTheDocument();
   });
 
+  it("tours the ring to the new segment before filling it", async () => {
+    const today = dateKey();
+    const puzzle = puzzleForLanguage(dictionaries["/mots.txt"]!.split("\n"), today, "fr");
+    const found = puzzle.solutions.slice(0, 2);
+    const word = puzzle.solutions.find(
+      (solution) => !found.includes(solution) && solution !== puzzle.pangram,
+    )!;
+    localStorage.setItem(
+      progressKey("fr", today, puzzle),
+      JSON.stringify({ found, revealed: false, hintsUsed: 0 }),
+    );
+    render(<Index />);
+
+    expect(await screen.findByText(/mots trouvés/)).toBeInTheDocument();
+    vi.useFakeTimers();
+    for (const letter of word) {
+      fireEvent.keyDown(window, { key: letter });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+
+    const segments = () => Array.from(document.querySelectorAll(".progress-segment"));
+    const foundSegments = () => document.querySelectorAll(".progress-segment-found");
+    const tour = () => document.querySelector(".progress-segment-tour");
+    expect(foundSegments()).toHaveLength(2);
+    expect(tour()).not.toBeInTheDocument();
+
+    for (let step = 0; step < word.length; step++) {
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+    }
+
+    expect(tour()).toHaveAttribute("stroke", "oklch(1 0 0)");
+    expect(tour()?.getAttribute("d")).toBe(segments()[0]!.getAttribute("d"));
+    expect(foundSegments()).toHaveLength(2);
+
+    for (const expectedIndex of [1, 2]) {
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(tour()?.getAttribute("d")).toBe(segments()[expectedIndex]!.getAttribute("d"));
+      expect(foundSegments()).toHaveLength(2);
+    }
+
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(tour()).not.toBeInTheDocument();
+    expect(foundSegments()).toHaveLength(3);
+  });
+
   it("pulses a held tile with a smooth white glow", async () => {
     render(<Index />);
 
