@@ -96,7 +96,9 @@ export function setPlayerName(name: string) {
 }
 
 function compareEntries(a: LeaderboardEntry, b: LeaderboardEntry) {
-  return b.foundCount - a.foundCount || a.hintsUsed - b.hintsUsed || a.name.localeCompare(b.name);
+  const aScore = a.foundCount * 3 - a.hintsUsed;
+  const bScore = b.foundCount * 3 - b.hintsUsed;
+  return bScore - aScore || a.hintsUsed - b.hintsUsed || a.name.localeCompare(b.name);
 }
 
 export function getDailyEntries(language: Language, date: string) {
@@ -177,14 +179,14 @@ export async function fetchDailyEntries(
   const key = sharedCacheKey(language, date);
   const cached = sharedCache.get(key);
   if (!force && cached && Date.now() - cached.fetchedAt < LEADERBOARD_CACHE_TTL_MS) {
-    return cached.entries;
+    return [...cached.entries].sort(compareEntries);
   }
 
   const params = new URLSearchParams({ language, date });
   const response = await fetch(`/api/leaderboard?${params}`);
   if (!response.ok) throw new Error("Leaderboard request failed");
   const data = (await response.json()) as { entries?: LeaderboardEntry[] };
-  const entries = Array.isArray(data.entries) ? data.entries : [];
+  const entries = (Array.isArray(data.entries) ? data.entries : []).sort(compareEntries);
   sharedCache.set(key, { entries, fetchedAt: Date.now() });
   return entries;
 }
